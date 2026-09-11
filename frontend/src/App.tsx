@@ -1,12 +1,24 @@
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import Home from "G:/intelligence document/frontend/src/pages/Home";
+import Navbar from "G:/intelligence document/frontend/src/components/navbar";
+import Sidebar from "G:/intelligence document/frontend/src/components/sidebar";
 
 function App() {
   return (
     <BrowserRouter>
-      <Routes>
-        <Route path="/" element={<Home />} />
-      </Routes>
+      <div className="min-h-screen bg-gray-50">
+        <Navbar />
+
+        <div className="flex">
+          <Sidebar />
+
+          <main className="flex-1">
+            <Routes>
+              <Route path="/" element={<Home />} />
+            </Routes>
+          </main>
+        </div>
+      </div>
     </BrowserRouter>
   );
 }
