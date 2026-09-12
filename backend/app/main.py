@@ -1,15 +1,10 @@
-from fastapi import FastAPI, UploadFile, File
-from pathlib import Path
-import shutil
+from fastapi import FastAPI
+from app.api.documents import router as documents_router
 
 app = FastAPI(
     title="LLM Document Intelligence API",
-    version="1.0.0"
+    version="1.0.0",
 )
-
-# Folder where uploaded documents will be stored
-UPLOAD_DIR = Path("uploads")
-UPLOAD_DIR.mkdir(exist_ok=True)
 
 
 @app.get("/")
@@ -26,17 +21,8 @@ def health():
     }
 
 
-@app.post("/api/documents/upload")
-async def upload_document(file: UploadFile = File(...)):
-
-    file_path = UPLOAD_DIR / file.filename
-
-    with open(file_path, "wb") as buffer:
-        shutil.copyfileobj(file.file, buffer)
-
-    return {
-        "message": "Document uploaded successfully",
-        "filename": file.filename,
-        "content_type": file.content_type,
-        "path": str(file_path)
-    }
+app.include_router(
+    documents_router,
+    prefix="/api/documents",
+    tags=["Documents"],
+)

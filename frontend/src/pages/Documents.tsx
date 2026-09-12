@@ -1,75 +1,92 @@
 import { useState } from "react";
+import { uploadDocument } from ".G:/intelligence document/frontend/src/services/documentservice";
 
 function Documents() {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const [uploadMessage, setUploadMessage] = useState("");
+  const [error, setError] = useState("");
 
-  const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileChange = async (
+    event: React.ChangeEvent<HTMLInputElement>,
+  ) => {
     const file = event.target.files?.[0];
 
-    if (!file) return;
+    if (!file) {
+      return;
+    }
+
+    setSelectedFile(null);
+    setUploadMessage("");
+    setError("");
+
+    const allowedTypes = [
+      "application/pdf",
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+      "text/plain",
+    ];
+
+    if (!allowedTypes.includes(file.type)) {
+      setError("Unsupported file type.");
+      return;
+    }
 
     setSelectedFile(file);
+    setUploading(true);
+
+    try {
+      await uploadDocument(file);
+
+      setUploadMessage("Document uploaded successfully.");
+    } catch (error) {
+      console.error(error);
+      setError("Upload failed. Please check that the backend is running.");
+    } finally {
+      setUploading(false);
+    }
   };
 
   return (
-    <div className="p-8">
-      <div className="mb-8">
-        <h1 className="text-3xl font-bold text-gray-900">Documents</h1>
+    <div className="min-h-screen bg-gray-50 p-8">
+      <div className="mx-auto max-w-3xl">
+        <h1 className="mb-2 text-3xl font-bold text-gray-900">Documents</h1>
 
-        <p className="mt-2 text-gray-600">Upload and manage your documents.</p>
-      </div>
+        <p className="mb-8 text-gray-600">
+          Upload documents for intelligent processing and search.
+        </p>
 
-      {/* Upload Area */}
-      <div className="rounded-xl border-2 border-dashed border-gray-300 bg-white p-12 text-center">
-        <div className="mx-auto max-w-md">
-          <div className="mb-4 text-5xl">📄</div>
+        <div className="rounded-xl border border-gray-200 bg-white p-8 shadow-sm">
+          <h2 className="mb-4 text-xl font-semibold">Upload Document</h2>
 
-          <h2 className="text-xl font-semibold text-gray-900">
-            Upload your document
-          </h2>
+          <input
+            type="file"
+            accept=".pdf,.docx,.pptx,.txt"
+            onChange={handleFileChange}
+            disabled={uploading}
+            className="mb-6 block w-full rounded-lg border border-gray-300 p-3"
+          />
 
-          <p className="mt-2 text-sm text-gray-500">
-            Supported formats: PDF, DOCX, PPTX, TXT
-          </p>
+          {selectedFile && (
+            <div className="mb-4 rounded-lg bg-gray-100 p-4">
+              <p className="font-medium">Selected file:</p>
 
-          <label className="mt-6 inline-block cursor-pointer rounded-lg bg-black px-6 py-3 text-sm font-medium text-white hover:bg-gray-800">
-            Choose File
-            <input
-              type="file"
-              className="hidden"
-              accept=".pdf,.docx,.pptx,.txt"
-              onChange={handleFileChange}
-            />
-          </label>
-        </div>
-      </div>
-
-      {/* Selected File */}
-      {selectedFile && (
-        <div className="mt-8 rounded-xl bg-white p-6 shadow-sm">
-          <h2 className="text-lg font-semibold text-gray-900">
-            Selected Document
-          </h2>
-
-          <div className="mt-4 flex items-center justify-between rounded-lg border p-4">
-            <div>
-              <p className="font-medium text-gray-900">{selectedFile.name}</p>
+              <p className="text-gray-600">{selectedFile.name}</p>
             </div>
+          )}
 
-            <span className="text-sm text-gray-500">Ready</span>
-          </div>
+          {uploading && (
+            <p className="mb-4 font-medium text-blue-600">
+              Uploading document...
+            </p>
+          )}
+
+          {uploadMessage && (
+            <p className="mb-4 font-medium text-green-600">{uploadMessage}</p>
+          )}
+
+          {error && <p className="mb-4 font-medium text-red-600">{error}</p>}
         </div>
-      )}
-
-      {/* Documents */}
-      <div className="mt-8">
-        <h2 className="text-xl font-semibold text-gray-900">Your Documents</h2>
-
-        {!selectedFile && (
-          <div className="mt-4 rounded-xl bg-white p-6 shadow-sm">
-            <p className="text-gray-500">No documents uploaded yet.</p>
-          </div>
-        )}
       </div>
     </div>
   );
