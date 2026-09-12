@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { uploadDocument } from ".G:/intelligence document/frontend/src/services/documentservice";
+import { uploadDocument } from "G:/intelligence document/frontend/src/services/documentservice";
 
 function Documents() {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
