@@ -4,6 +4,7 @@ from uuid import uuid4
 from fastapi import APIRouter, File, UploadFile
 
 from app.services.document_processor import extract_text
+from app.services.text_cleaner import clean_text
 
 
 router = APIRouter()
@@ -30,11 +31,15 @@ async def upload_document(file: UploadFile = File(...)):
     # Extract text
     extracted_text = extract_text(file_path)
 
+    # Clean extracted text
+    cleaned_text = clean_text(extracted_text)
+
     return {
         "message": "Document uploaded and processed successfully",
         "file_id": file_id,
         "filename": file.filename,
         "saved_filename": saved_filename,
-        "text_length": len(extracted_text),
-        "text": extracted_text,
+        "raw_text_length": len(extracted_text),
+        "cleaned_text_length": len(cleaned_text),
+        "text": cleaned_text,
     }
