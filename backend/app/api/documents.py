@@ -5,6 +5,7 @@ from fastapi import APIRouter, File, UploadFile
 
 from app.services.document_processor import extract_text
 from app.services.text_cleaner import clean_text
+from app.services.text_chunker import chunk_text
 
 
 router = APIRouter()
@@ -23,16 +24,19 @@ async def upload_document(file: UploadFile = File(...)):
 
     file_path = UPLOAD_DIR / saved_filename
 
-    # Save uploaded file
+    # 1. Save uploaded file
     with open(file_path, "wb") as buffer:
         while chunk := await file.read(1024 * 1024):
             buffer.write(chunk)
 
-    # Extract text
+    # 2. Extract text
     extracted_text = extract_text(file_path)
 
-    # Clean extracted text
+    # 3. Clean text
     cleaned_text = clean_text(extracted_text)
+
+    # 4. Split text into chunks
+    chunks = chunk_text(cleaned_text)
 
     return {
         "message": "Document uploaded and processed successfully",
@@ -41,5 +45,6 @@ async def upload_document(file: UploadFile = File(...)):
         "saved_filename": saved_filename,
         "raw_text_length": len(extracted_text),
         "cleaned_text_length": len(cleaned_text),
-        "text": cleaned_text,
+        "chunk_count": len(chunks),
+        "chunks": chunks,
     }
