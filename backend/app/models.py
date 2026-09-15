@@ -7,7 +7,7 @@ from app.database import Base
 
 
 class Document(Base):
-    __tablename__ = "documents"
+    __tablename__ = "document_intelligence_system"
 
     id = Column(Integer, primary_key=True, index=True)
 
