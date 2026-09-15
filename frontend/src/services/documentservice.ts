@@ -13,3 +13,9 @@ export const uploadDocument = async (file: File) => {
 
   return response.data;
 };
+
+export const getDocuments = async () => {
+  const response = await api.get("/api/documents/");
+
+  return response.data;
+};

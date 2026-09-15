@@ -1,7 +1,7 @@
 from pathlib import Path
 from uuid import uuid4
 
-from fastapi import APIRouter, Depends, File, UploadFile
+from fastapi import APIRouter, File, UploadFile, Depends
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -22,7 +22,7 @@ async def upload_document(
 ):
     file_id = str(uuid4())
 
-    file_extension = Path(file.filename).suffix
+    file_extension = Path(file.filename).suffix.lower()
 
     saved_filename = f"{file_id}{file_extension}"
 
@@ -36,25 +36,59 @@ async def upload_document(
     # Extract text
     extracted_text = extract_text(file_path)
 
+    # Get file size
+    file_size = file_path.stat().st_size
+
+    # Create database record
     document = Document(
         file_id=file_id,
         filename=file.filename,
         saved_filename=saved_filename,
         file_path=str(file_path),
-        file_type=file.content_type or "application/octet-stream",
-        file_size=file_path.stat().st_size,
+        file_type=file_extension,
+        file_size=file_size,
         extracted_text=extracted_text,
+        status="processed",
     )
+
     db.add(document)
     db.commit()
     db.refresh(document)
 
     return {
         "message": "Document uploaded and processed successfully",
-        "document_id": document.id,
         "file_id": file_id,
         "filename": file.filename,
         "saved_filename": saved_filename,
+        "file_type": file_extension,
+        "file_size": file_size,
+        "status": document.status,
         "text_length": len(extracted_text),
-        "text": extracted_text,
+    }
+
+
+@router.get("/")
+def get_documents(db: Session = Depends(get_db)):
+    documents = (
+        db.query(Document)
+        .order_by(Document.created_at.desc())
+        .all()
+    )
+
+    return {
+        "count": len(documents),
+        "documents": [
+            {
+                "id": document.id,
+                "file_id": document.file_id,
+                "filename": document.filename,
+                "saved_filename": document.saved_filename,
+                "file_type": document.file_type,
+                "file_size": document.file_size,
+                "status": document.status,
+                "created_at": document.created_at,
+                "updated_at": document.updated_at,
+            }
+            for document in documents
+        ],
     }
