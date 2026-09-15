@@ -92,3 +92,34 @@ def get_documents(db: Session = Depends(get_db)):
             for document in documents
         ],
     }
+
+
+@router.get("/{file_id}")
+def get_document(
+    file_id: str,
+    db: Session = Depends(get_db),
+):
+    document = (
+        db.query(Document)
+        .filter(Document.file_id == file_id)
+        .first()
+    )
+
+    if document is None:
+        return {
+            "message": "Document not found"
+        }
+
+    return {
+        "id": document.id,
+        "file_id": document.file_id,
+        "filename": document.filename,
+        "saved_filename": document.saved_filename,
+        "file_path": document.file_path,
+        "file_type": document.file_type,
+        "file_size": document.file_size,
+        "status": document.status,
+        "extracted_text": document.extracted_text,
+        "created_at": document.created_at,
+        "updated_at": document.updated_at,
+    }
