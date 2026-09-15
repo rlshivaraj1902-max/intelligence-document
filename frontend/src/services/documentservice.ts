@@ -19,3 +19,9 @@ export const getDocuments = async () => {
 
   return response.data;
 };
+
+export const getDocument = async (fileId: string) => {
+  const response = await api.get(`/api/documents/${fileId}`);
+
+  return response.data;
+};
