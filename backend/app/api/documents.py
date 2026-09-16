@@ -1,11 +1,12 @@
 from pathlib import Path
 from uuid import uuid4
 
-from fastapi import APIRouter, Depends, File, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models import Document
+from app.chunk_models import DocumentChunk
 from app.services.document_processor import extract_text
 
 
@@ -13,8 +14,16 @@ router = APIRouter()
 
 
 UPLOAD_DIR = Path("uploads")
-
 UPLOAD_DIR.mkdir(exist_ok=True)
+
+
+def split_into_chunks(text: str, chunk_size: int = 1000) -> list[str]:
+    """Split extracted text into non-empty chunks."""
+    return [
+        text[index:index + chunk_size].strip()
+        for index in range(0, len(text), chunk_size)
+        if text[index:index + chunk_size].strip()
+    ]
 
 
 @router.post("/upload")
@@ -22,165 +31,164 @@ async def upload_document(
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
 ):
+    if not file.filename:
+        raise HTTPException(
+            status_code=400,
+            detail="Filename is required",
+        )
+
+    file_extension = Path(file.filename).suffix.lower()
+
+    allowed_extensions = {
+        ".pdf",
+        ".docx",
+        ".pptx",
+        ".txt",
+    }
+
+    if file_extension not in allowed_extensions:
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                f"Unsupported file type: {file_extension}. "
+                f"Allowed types: PDF, DOCX, PPTX, TXT."
+            ),
+        )
 
     file_id = str(uuid4())
 
-    file_extension = Path(
-        file.filename
-    ).suffix.lower()
+    saved_filename = f"{file_id}{file_extension}"
 
-    saved_filename = (
-        f"{file_id}{file_extension}"
-    )
+    file_path = UPLOAD_DIR / saved_filename
 
-    file_path = (
-        UPLOAD_DIR / saved_filename
-    )
+    try:
+        # --------------------------------------------------
+        # 1. Save uploaded file
+        # --------------------------------------------------
 
+        with open(file_path, "wb") as buffer:
+            while chunk := await file.read(1024 * 1024):
+                buffer.write(chunk)
 
-    # Save uploaded file
+        # --------------------------------------------------
+        # 2. Extract text
+        # --------------------------------------------------
 
-    with open(
-        file_path,
-        "wb"
-    ) as buffer:
+        extracted_text = extract_text(file_path)
 
-        while chunk := await file.read(
-            1024 * 1024
-        ):
+        # --------------------------------------------------
+        # 3. Get file size
+        # --------------------------------------------------
 
-            buffer.write(chunk)
+        file_size = file_path.stat().st_size
 
+        # --------------------------------------------------
+        # 4. Create document database record
+        # --------------------------------------------------
 
-    # Extract text
+        document = Document(
+            file_id=file_id,
+            filename=file.filename,
+            saved_filename=saved_filename,
+            file_path=str(file_path),
+            file_type=file_extension,
+            file_size=file_size,
+            extracted_text=extracted_text,
+            status="processed",
+        )
 
-    extracted_text = extract_text(
-        file_path
-    )
+        db.add(document)
 
+        # Flush sends the INSERT to PostgreSQL and gives us
+        # document.id without committing yet.
+        db.flush()
 
-    # Get file size
+        # --------------------------------------------------
+        # 5. Split document into chunks
+        # --------------------------------------------------
 
-    file_size = file_path.stat().st_size
+        chunks = split_into_chunks(extracted_text)
 
+        # --------------------------------------------------
+        # 6. Save chunks
+        # --------------------------------------------------
 
-    # Create database record
+        for index, chunk_text in enumerate(chunks):
 
-    document = Document(
+            document_chunk = DocumentChunk(
+                document_id=document.id,
+                chunk_index=index,
+                chunk_text=chunk_text,
+                page_number=None,
+            )
 
-        file_id=file_id,
+            db.add(document_chunk)
 
-        filename=file.filename,
+        # --------------------------------------------------
+        # 7. Commit document + chunks together
+        # --------------------------------------------------
 
-        saved_filename=saved_filename,
+        db.commit()
 
-        file_path=str(file_path),
+        # Refresh document after commit
+        db.refresh(document)
 
-        file_type=file_extension,
+        return {
+            "message": (
+                "Document uploaded, processed, and "
+                "chunked successfully"
+            ),
+            "file_id": file_id,
+            "filename": file.filename,
+            "saved_filename": saved_filename,
+            "file_type": file_extension,
+            "file_size": file_size,
+            "status": document.status,
+            "text_length": len(extracted_text),
+            "chunk_count": len(chunks),
+        }
 
-        file_size=file_size,
+    except Exception as error:
 
-        extracted_text=extracted_text,
+        # Roll back database transaction
+        db.rollback()
 
-        status="processed",
+        # Delete uploaded file if processing failed
+        if file_path.exists():
+            file_path.unlink()
 
-    )
-
-
-    # Save database record
-
-    db.add(document)
-
-    db.commit()
-
-    db.refresh(document)
-
-
-    return {
-
-        "message":
-            "Document uploaded and processed successfully",
-
-        "file_id":
-            file_id,
-
-        "filename":
-            file.filename,
-
-        "saved_filename":
-            saved_filename,
-
-        "file_type":
-            file_extension,
-
-        "file_size":
-            file_size,
-
-        "status":
-            document.status,
-
-        "text_length":
-            len(extracted_text),
-
-    }
+        raise HTTPException(
+            status_code=500,
+            detail=f"Document processing failed: {str(error)}",
+        )
 
 
 @router.get("/")
 def get_documents(
     db: Session = Depends(get_db),
 ):
-
     documents = (
         db.query(Document)
-        .order_by(
-            Document.created_at.desc()
-        )
+        .order_by(Document.created_at.desc())
         .all()
     )
 
-
     return {
-
-        "count":
-            len(documents),
-
+        "count": len(documents),
         "documents": [
-
             {
-
-                "id":
-                    document.id,
-
-                "file_id":
-                    document.file_id,
-
-                "filename":
-                    document.filename,
-
-                "saved_filename":
-                    document.saved_filename,
-
-                "file_type":
-                    document.file_type,
-
-                "file_size":
-                    document.file_size,
-
-                "status":
-                    document.status,
-
-                "created_at":
-                    document.created_at,
-
-                "updated_at":
-                    document.updated_at,
-
+                "id": document.id,
+                "file_id": document.file_id,
+                "filename": document.filename,
+                "saved_filename": document.saved_filename,
+                "file_type": document.file_type,
+                "file_size": document.file_size,
+                "status": document.status,
+                "created_at": document.created_at,
+                "updated_at": document.updated_at,
             }
-
             for document in documents
-
         ],
-
     }
 
 
@@ -189,59 +197,28 @@ def get_document(
     file_id: str,
     db: Session = Depends(get_db),
 ):
-
     document = (
         db.query(Document)
-        .filter(
-            Document.file_id == file_id
-        )
+        .filter(Document.file_id == file_id)
         .first()
     )
 
-
     if document is None:
-
-        return {
-
-            "message":
-                "Document not found"
-
-        }
-
+        raise HTTPException(
+            status_code=404,
+            detail="Document not found",
+        )
 
     return {
-
-        "id":
-            document.id,
-
-        "file_id":
-            document.file_id,
-
-        "filename":
-            document.filename,
-
-        "saved_filename":
-            document.saved_filename,
-
-        "file_path":
-            document.file_path,
-
-        "file_type":
-            document.file_type,
-
-        "file_size":
-            document.file_size,
-
-        "status":
-            document.status,
-
-        "extracted_text":
-            document.extracted_text,
-
-        "created_at":
-            document.created_at,
-
-        "updated_at":
-            document.updated_at,
-
+        "id": document.id,
+        "file_id": document.file_id,
+        "filename": document.filename,
+        "saved_filename": document.saved_filename,
+        "file_path": document.file_path,
+        "file_type": document.file_type,
+        "file_size": document.file_size,
+        "status": document.status,
+        "extracted_text": document.extracted_text,
+        "created_at": document.created_at,
+        "updated_at": document.updated_at,
     }

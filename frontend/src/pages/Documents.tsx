@@ -4,7 +4,7 @@ import {
   getDocuments,
   getDocument,
   uploadDocument,
-} from "../services/documentService";
+} from "../services/documentservice";
 
 type DocumentItem = {
   id: number;
@@ -379,7 +379,7 @@ function Documents() {
                 <p className="text-gray-500">Loading document...</p>
               </div>
             ) : (
-              <div className="max-h-[600px] overflow-y-auto rounded-lg bg-gray-50 p-6">
+              <div className="max-h-150 overflow-y-auto rounded-lg bg-gray-50 p-6">
                 <pre className="whitespace-pre-wrap font-sans text-sm leading-7 text-gray-800">
                   {documentText || "No extracted text available."}
                 </pre>

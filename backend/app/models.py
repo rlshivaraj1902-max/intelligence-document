@@ -2,28 +2,54 @@ from datetime import datetime
 
 from sqlalchemy import Column, DateTime, Integer, String, Text
 
-
 from app.database import Base
 
 
 class Document(Base):
-    __tablename__ = "document_intelligence_system"
+    __tablename__ = "intelligence_document_system"
 
-    id = Column(Integer, primary_key=True, index=True)
+    id = Column(
+        Integer,
+        primary_key=True,
+        index=True,
+    )
 
-    file_id = Column(String(100), unique=True, nullable=False, index=True)
+    file_id = Column(
+        String(100),
+        unique=True,
+        nullable=False,
+        index=True,
+    )
 
-    filename = Column(String(255), nullable=False)
+    filename = Column(
+        String(255),
+        nullable=False,
+    )
 
-    saved_filename = Column(String(255), nullable=False)
+    saved_filename = Column(
+        String(255),
+        nullable=False,
+    )
 
-    file_path = Column(String(500), nullable=False)
+    file_path = Column(
+        String(500),
+        nullable=False,
+    )
 
-    file_type = Column(String(50), nullable=False)
+    file_type = Column(
+        String(50),
+        nullable=False,
+    )
 
-    file_size = Column(Integer, nullable=True)
+    file_size = Column(
+        Integer,
+        nullable=True,
+    )
 
-    extracted_text = Column(Text, nullable=True)
+    extracted_text = Column(
+        Text,
+        nullable=True,
+    )
 
     status = Column(
         String(50),
