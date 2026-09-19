@@ -1,0 +1,34 @@
+💻 Coding Questions (Very Important)
+
+These are commonly asked in live coding rounds:
+
+Counter App
+Todo App
+Calculator
+Stopwatch
+Digital Clock
+Search Filter
+Debounce Search
+Accordion
+Tabs Component
+Image Slider
+Carousel
+Pagination
+Infinite Scroll
+Modal
+Shopping Cart
+CRUD using API
+Login Form
+OTP Input
+Password Strength Checker
+Weather App
+Notes App
+Expense Tracker
+Multi-Step Form
+Drag and Drop List
+Nested Comments
+Theme Toggle (Dark/Light)
+File Upload
+Progress Bar
+Star Rating Component
+Autocomplete Search

@@ -1,0 +1,491 @@
+1. What is React?
+Answer
+
+React is an open-source JavaScript library developed by Meta (Facebook) for building User Interfaces (UI), especially Single Page Applications (SPAs).
+
+It follows a component-based architecture, where the UI is divided into small, reusable components.
+
+Features
+Component-Based Architecture
+Virtual DOM
+JSX
+One-way Data Binding
+Reusable Components
+Fast Rendering
+Example
+function App() {
+  return <h1>Hello React</h1>;
+}
+
+Interview Tip:
+
+React is a library because it focuses only on the UI layer.
+
+2. Library vs Framework
+Library	Framework
+Collection of reusable functions	Complete application structure
+You control the flow	Framework controls the flow
+Flexible	Opinionated
+React is a library	Angular is a framework
+Example
+
+Using React:
+
+React
++ React Router
++ Axios
++ Redux
+
+Using Angular:
+
+Angular provides most features by default.
+3. What is Virtual DOM?
+Answer
+
+The Virtual DOM is a lightweight JavaScript copy of the Real DOM.
+
+When state or props change:
+
+React creates a new Virtual DOM.
+Compares it with the old Virtual DOM.
+Finds the differences.
+Updates only the changed elements in the Real DOM.
+
+This process improves performance.
+
+Real DOM vs Virtual DOM
+Real DOM	Virtual DOM
+Slow	Fast
+Updates whole DOM	Updates only changed nodes
+Browser object	JavaScript object
+4. What is JSX?
+Answer
+
+JSX (JavaScript XML) allows writing HTML-like syntax inside JavaScript.
+
+Example
+
+function App() {
+    return <h1>Hello</h1>;
+}
+Is JSX HTML?
+
+No.
+
+It looks like HTML but is converted into JavaScript by Babel.
+
+Example
+
+<h1>Hello</h1>
+
+becomes
+
+React.createElement("h1", null, "Hello");
+5. Props vs State
+Props	State
+Passed by parent	Managed inside component
+Read-only	Mutable using setter
+Used for communication	Used for dynamic data
+Cannot change	Can change
+
+Example
+
+function Child({ name }) {
+    return <h1>{name}</h1>;
+}
+
+name is a prop.
+
+6. What is useState?
+Answer
+
+useState is a Hook used to store and update state in functional components.
+
+Syntax
+
+const [count, setCount] = useState(0);
+count → current value
+setCount → updates state
+0 → initial value
+
+Example
+
+const [name, setName] = useState("");
+
+Never update state directly.
+
+Wrong
+
+count = count + 1;
+
+Correct
+
+setCount(count + 1);
+7. What is useEffect?
+Answer
+
+useEffect is a Hook used to perform side effects.
+
+Examples
+
+API Calls
+Timers
+Event Listeners
+Updating document title
+Local Storage
+
+Syntax
+
+useEffect(() => {
+
+}, []);
+
+Example
+
+useEffect(() => {
+    console.log("Component Mounted");
+}, []);
+8. What is Dependency Array?
+Answer
+
+The dependency array tells React when to run the effect.
+
+No Dependency Array
+useEffect(() => {
+
+});
+
+Runs after every render.
+
+Empty Dependency Array
+useEffect(() => {
+
+}, []);
+
+Runs only once after the first render.
+
+Dependency Exists
+useEffect(() => {
+
+}, [count]);
+
+Runs on the first render and whenever count changes.
+
+9. What is useRef?
+Answer
+
+useRef stores mutable values without causing re-renders.
+
+Syntax
+
+const inputRef = useRef(null);
+Uses
+Access DOM elements
+Store previous values
+Store timer IDs
+Focus an input
+
+Example
+
+inputRef.current.focus();
+useRef vs useState
+useRef	useState
+No re-render	Causes re-render
+DOM reference	UI state
+Mutable	State managed by React
+10. useMemo vs useCallback
+useMemo
+
+Memoizes a computed value.
+
+const total = useMemo(() => {
+    return price * quantity;
+}, [price, quantity]);
+useCallback
+
+Memoizes a function.
+
+const handleClick = useCallback(() => {
+
+}, []);
+Difference
+useMemo	useCallback
+Returns value	Returns function
+Caches calculations	Caches functions
+11. What is React.memo?
+Answer
+
+React.memo() prevents a functional component from re-rendering if its props haven't changed.
+
+Example
+
+const Child = React.memo(function Child() {
+    return <h1>Hello</h1>;
+});
+
+Use it for components that receive the same props frequently.
+
+12. What is Prop Drilling?
+Answer
+
+Prop Drilling is passing props through multiple intermediate components to reach a deeply nested component.
+
+Example
+
+App
+ ↓
+Parent
+ ↓
+Child
+ ↓
+GrandChild
+
+Problems
+
+Too many props
+Hard to maintain
+Poor readability
+
+Solution
+
+Context API
+Redux
+Zustand
+13. Explain Context API
+Answer
+
+Context API lets you share data across components without passing props manually.
+
+Steps
+
+Create Context
+
+const UserContext = createContext();
+
+Provide
+
+<UserContext.Provider value={user}>
+    <App />
+</UserContext.Provider>
+
+Consume
+
+const user = useContext(UserContext);
+
+Use Cases
+
+Theme
+Authentication
+Language
+User Profile
+14. Controlled vs Uncontrolled Components
+Controlled
+
+React controls input values.
+
+const [name, setName] = useState("");
+
+<input
+    value={name}
+    onChange={(e) => setName(e.target.value)}
+/>
+
+Advantages
+
+Validation
+Easy submission
+Predictable
+Uncontrolled
+
+DOM controls the input.
+
+const inputRef = useRef();
+
+<input ref={inputRef} />
+
+Access value
+
+inputRef.current.value
+
+Interview Tip
+
+Controlled components are preferred for most forms.
+
+15. React Router (Link, useNavigate, useParams)
+Link
+
+Used for navigation without refreshing the page.
+
+<Link to="/about">
+    About
+</Link>
+useNavigate
+
+Programmatic navigation.
+
+const navigate = useNavigate();
+
+navigate("/dashboard");
+useParams
+
+Reads URL parameters.
+
+const { id } = useParams();
+
+Example URL
+
+/products/25
+
+id = 25
+
+16. Keys and Reconciliation
+Keys
+
+Keys uniquely identify list items.
+
+users.map(user => (
+    <li key={user.id}>
+        {user.name}
+    </li>
+));
+
+Never use
+
+key={Math.random()}
+
+or (unless the list is static and never changes)
+
+key={index}
+Reconciliation
+
+React compares the old Virtual DOM with the new Virtual DOM.
+
+Updates only changed elements.
+
+Benefits
+
+Faster rendering
+Better performance
+17. Lazy Loading & Suspense
+Lazy Loading
+
+Loads components only when needed.
+
+const Home = React.lazy(() => import("./Home"));
+Suspense
+
+Shows fallback while loading.
+
+<Suspense fallback={<h2>Loading...</h2>}>
+    <Home />
+</Suspense>
+
+Benefits
+
+Faster initial load
+Smaller bundle
+Better user experience
+18. Component Lifecycle
+
+Three phases
+
+Mounting
+
+Component created.
+
+Constructor
+↓
+Render
+↓
+componentDidMount
+
+Functional Components
+
+useEffect(() => {
+
+}, []);
+Updating
+
+Occurs when
+
+Props change
+State changes
+
+Component re-renders.
+
+Unmounting
+
+Component removed.
+
+Cleanup
+
+return () => {
+    clearInterval(timer);
+};
+19. React vs Next.js
+React	Next.js
+JavaScript library	React framework
+CSR by default	Supports SSR, SSG, ISR, CSR
+Manual routing	File-based routing
+SEO is more difficult	Better SEO support
+Need extra libraries	Many features built in
+Interview Tip
+
+Use React for client-side applications and Next.js when you need server-side rendering, SEO, file-based routing, and built-in optimizations.
+
+20. What are Custom Hooks?
+Answer
+
+Custom Hooks are JavaScript functions that reuse stateful logic using React Hooks.
+
+Their names must start with use.
+
+Example
+
+import { useState } from "react";
+
+function useCounter(initialValue = 0) {
+  const [count, setCount] = useState(initialValue);
+
+  const increment = () => setCount(prev => prev + 1);
+  const decrement = () => setCount(prev => prev - 1);
+  const reset = () => setCount(initialValue);
+
+  return { count, increment, decrement, reset };
+}
+
+Using the hook
+
+function Counter() {
+  const { count, increment, decrement, reset } = useCounter();
+
+  return (
+    <>
+      <h2>{count}</h2>
+      <button onClick={increment}>+</button>
+      <button onClick={decrement}>-</button>
+      <button onClick={reset}>Reset</button>
+    </>
+  );
+}
+Benefits
+Reuse logic
+Cleaner components
+Less duplicate code
+Easier testing
+Better maintainability
+⭐ Final Interview Tips
+
+For almost every React interview question, follow this structure:
+
+Definition – What is it?
+Why – Why do we need it?
+How – How does it work?
+Example – Show a small code snippet.
+Use Case – Mention a real-world scenario.
+
+For example, if asked about useMemo:
+
+"useMemo is a React Hook that memoizes the result of an expensive computation. It recalculates the value only when its dependencies change, which improves performance by avoiding unnecessary calculations. It's useful for filtering large lists, complex computations, or derived data."
+
+Using this structure makes your answers sound organized and interview-ready.

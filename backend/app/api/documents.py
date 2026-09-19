@@ -7,8 +7,12 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models import Document
 from app.chunk_models import DocumentChunk
-from app.services.document_processor import extract_text
-from app.services.chunking_service import create_hierarchical_chunks
+from app.services.document_processor import (
+    extract_document_units,
+)
+from app.services.chunking_service import (
+    create_hierarchical_chunks_from_units,
+)
 
 
 router = APIRouter()
@@ -32,7 +36,9 @@ async def upload_document(
             detail="Filename is required",
         )
 
-    file_extension = Path(file.filename).suffix.lower()
+    file_extension = Path(
+        file.filename
+    ).suffix.lower()
 
     allowed_extensions = {
         ".pdf",
@@ -45,7 +51,8 @@ async def upload_document(
         raise HTTPException(
             status_code=400,
             detail=(
-                f"Unsupported file type: {file_extension}. "
+                f"Unsupported file type: "
+                f"{file_extension}. "
                 f"Allowed types: PDF, DOCX, PPTX, TXT."
             ),
         )
@@ -56,33 +63,57 @@ async def upload_document(
         f"{file_id}{file_extension}"
     )
 
-    file_path = UPLOAD_DIR / saved_filename
+    file_path = (
+        UPLOAD_DIR / saved_filename
+    )
 
     try:
-        # -------------------------------------------------
-        # 1. Save uploaded file
-        # -------------------------------------------------
 
-        with open(file_path, "wb") as buffer:
+        # =================================================
+        # 1. SAVE ORIGINAL FILE
+        # =================================================
+
+        with open(
+            file_path,
+            "wb",
+        ) as buffer:
 
             while chunk := await file.read(
                 1024 * 1024
             ):
                 buffer.write(chunk)
 
-        # -------------------------------------------------
-        # 2. Extract text
-        # -------------------------------------------------
-
-        extracted_text = extract_text(
-            file_path
-        )
-
         file_size = file_path.stat().st_size
 
-        # -------------------------------------------------
-        # 3. Create document record
-        # -------------------------------------------------
+        # =================================================
+        # 2. EXTRACT NORMALIZED DOCUMENT UNITS
+        # =================================================
+
+        document_units = (
+            extract_document_units(
+                file_path
+            )
+        )
+
+        if not document_units:
+            raise ValueError(
+                "No text could be extracted "
+                "from the document."
+            )
+
+        # =================================================
+        # 3. CREATE COMBINED EXTRACTED TEXT
+        # =================================================
+
+        extracted_text = "\n\n".join(
+            unit["text"]
+            for unit in document_units
+            if unit["text"]
+        )
+
+        # =================================================
+        # 4. CREATE DOCUMENT RECORD
+        # =================================================
 
         document = Document(
             file_id=file_id,
@@ -97,22 +128,29 @@ async def upload_document(
 
         db.add(document)
 
-        # Generate document.id
+        # We need the database ID before creating
+        # document_chunks.
         db.flush()
 
-        # -------------------------------------------------
-        # 4. Create hierarchical chunks
-        # -------------------------------------------------
+        # =================================================
+        # 5. CREATE HIERARCHICAL CHUNKS
+        # =================================================
 
         hierarchical_chunks = (
-            create_hierarchical_chunks(
-                extracted_text
+            create_hierarchical_chunks_from_units(
+                document_units
             )
         )
 
-        # -------------------------------------------------
-        # 5. Create parent chunks
-        # -------------------------------------------------
+        if not hierarchical_chunks:
+            raise ValueError(
+                "No chunks could be created "
+                "from the document."
+            )
+
+        # =================================================
+        # 6. INSERT PARENT CHUNKS FIRST
+        # =================================================
 
         parent_chunk_id_map = {}
 
@@ -129,28 +167,36 @@ async def upload_document(
                 parent_chunk_id=None,
                 chunk_index=chunk["chunk_index"],
                 chunk_level="parent",
-                section_index=chunk["section_index"],
-                section_title=chunk["section_title"],
+                section_index=chunk[
+                    "section_index"
+                ],
+                section_title=chunk[
+                    "section_title"
+                ],
                 chunk_text=chunk["chunk_text"],
-                page_number=None,
+                page_number=(
+                    chunk["unit_number"]
+                    if chunk["unit_type"]
+                    in {"page", "slide"}
+                    else None
+                ),
             )
 
             db.add(document_chunk)
 
-            # Generate database ID
+            # Flush so PostgreSQL generates the
+            # real primary key immediately.
             db.flush()
 
-            # Map generated chunk index
-            # to actual database ID.
             parent_chunk_id_map[
                 chunk["chunk_index"]
             ] = document_chunk.id
 
             parent_count += 1
 
-        # -------------------------------------------------
-        # 6. Create child chunks
-        # -------------------------------------------------
+        # =================================================
+        # 7. INSERT CHILD CHUNKS
+        # =================================================
 
         for chunk in hierarchical_chunks:
 
@@ -169,37 +215,48 @@ async def upload_document(
 
             if parent_database_id is None:
                 raise ValueError(
-                    "Parent chunk not found for "
-                    f"child chunk "
+                    "Parent chunk not found "
+                    f"for child chunk "
                     f"{chunk['chunk_index']}"
                 )
 
             document_chunk = DocumentChunk(
                 document_id=document.id,
-                parent_chunk_id=parent_database_id,
+                parent_chunk_id=(
+                    parent_database_id
+                ),
                 chunk_index=chunk["chunk_index"],
                 chunk_level="child",
-                section_index=chunk["section_index"],
-                section_title=chunk["section_title"],
+                section_index=chunk[
+                    "section_index"
+                ],
+                section_title=chunk[
+                    "section_title"
+                ],
                 chunk_text=chunk["chunk_text"],
-                page_number=None,
+                page_number=(
+                    chunk["unit_number"]
+                    if chunk["unit_type"]
+                    in {"page", "slide"}
+                    else None
+                ),
             )
 
             db.add(document_chunk)
 
             child_count += 1
 
-        # -------------------------------------------------
-        # 7. Commit everything
-        # -------------------------------------------------
+        # =================================================
+        # 8. COMMIT EVERYTHING
+        # =================================================
 
         db.commit()
 
         db.refresh(document)
 
-        # -------------------------------------------------
-        # 8. Return upload result
-        # -------------------------------------------------
+        # =================================================
+        # 9. RESPONSE
+        # =================================================
 
         return {
             "message": (
@@ -213,9 +270,18 @@ async def upload_document(
             "file_type": file_extension,
             "file_size": file_size,
             "status": document.status,
-            "text_length": len(extracted_text),
-            "parent_chunk_count": parent_count,
-            "child_chunk_count": child_count,
+            "document_unit_count": len(
+                document_units
+            ),
+            "text_length": len(
+                extracted_text
+            ),
+            "parent_chunk_count": (
+                parent_count
+            ),
+            "child_chunk_count": (
+                child_count
+            ),
             "total_chunk_count": (
                 parent_count + child_count
             ),
