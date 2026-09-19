@@ -1,6 +1,5 @@
-from openai import OpenAI
-
 from dotenv import load_dotenv
+from openai import OpenAI
 
 
 load_dotenv()
@@ -14,7 +13,7 @@ EMBEDDING_MODEL = "text-embedding-3-small"
 
 def generate_embedding(text: str) -> list[float]:
     """
-    Generate a vector embedding for a single piece of text.
+    Generate an embedding vector for a single piece of text.
     """
 
     if not text or not text.strip():
@@ -30,7 +29,7 @@ def generate_embedding(text: str) -> list[float]:
 
 def generate_embeddings(texts: list[str]) -> list[list[float]]:
     """
-    Generate embeddings for multiple text chunks.
+    Generate embedding vectors for multiple pieces of text.
     """
 
     if not texts:

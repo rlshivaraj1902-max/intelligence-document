@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
 
 import {
-  getDocuments,
   getDocument,
+  getDocumentChunks,
+  getDocuments,
   uploadDocument,
 } from "../services/documentservice";
 
-type DocumentItem = {
+interface DocumentItem {
   id: number;
   file_id: string;
   filename: string;
@@ -16,73 +17,144 @@ type DocumentItem = {
   status: string;
   created_at: string;
   updated_at: string;
-};
+}
 
-function Documents() {
+interface DocumentDetails {
+  id: number;
+  file_id: string;
+  filename: string;
+  saved_filename: string;
+  file_path: string;
+  file_type: string;
+  file_size: number | null;
+  status: string;
+  extracted_text: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+interface DocumentChunk {
+  id: number;
+  chunk_index: number;
+  chunk_level: "parent" | "child";
+  parent_chunk_id: number | null;
+  section_index: number | null;
+  section_title: string | null;
+  page_number: number | null;
+  chunk_text: string;
+  created_at: string;
+}
+
+const Documents = () => {
   const [documents, setDocuments] = useState<DocumentItem[]>([]);
+
+  const [selectedDocument, setSelectedDocument] =
+    useState<DocumentDetails | null>(null);
+
+  const [chunks, setChunks] = useState<DocumentChunk[]>([]);
 
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
 
-  const [selectedDocument, setSelectedDocument] = useState<DocumentItem | null>(
-    null,
-  );
+  const [loading, setLoading] = useState(false);
 
-  const [documentText, setDocumentText] = useState("");
+  const [documentsLoading, setDocumentsLoading] = useState(true);
 
-  const [uploading, setUploading] = useState(false);
+  const [chunksLoading, setChunksLoading] = useState(false);
 
-  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string>("");
 
-  const [loadingDocument, setLoadingDocument] = useState(false);
+  const [successMessage, setSuccessMessage] = useState<string>("");
 
-  const [uploadMessage, setUploadMessage] = useState("");
+  // =====================================================
+  // LOAD DOCUMENTS
+  // =====================================================
 
-  const [error, setError] = useState("");
-
-  /*
-   * Load all documents
-   */
   const loadDocuments = async () => {
     try {
-      setLoading(true);
+      setDocumentsLoading(true);
       setError("");
 
       const data = await getDocuments();
 
       setDocuments(data.documents || []);
     } catch (err) {
-      console.error(err);
+      console.error("Failed to load documents:", err);
 
-      setError(
-        "Failed to load documents. Please check that the backend is running.",
-      );
+      setError("Failed to load documents.");
     } finally {
-      setLoading(false);
+      setDocumentsLoading(false);
     }
   };
 
-  /*
-   * Load documents when page opens
-   */
+  // =====================================================
+  // LOAD SELECTED DOCUMENT
+  // =====================================================
+
+  const loadDocument = async (fileId: string) => {
+    try {
+      setError("");
+      setChunks([]);
+      setSelectedDocument(null);
+
+      const document = await getDocument(fileId);
+
+      setSelectedDocument(document);
+
+      await loadChunks(fileId);
+    } catch (err) {
+      console.error("Failed to load document:", err);
+
+      setError("Failed to load document.");
+    }
+  };
+
+  // =====================================================
+  // LOAD DOCUMENT CHUNKS
+  // =====================================================
+
+  const loadChunks = async (fileId: string) => {
+    try {
+      setChunksLoading(true);
+
+      const data = await getDocumentChunks(fileId);
+
+      setChunks(data.chunks || []);
+    } catch (err) {
+      console.error("Failed to load chunks:", err);
+
+      setChunks([]);
+
+      setError("Document loaded, but chunks could not be loaded.");
+    } finally {
+      setChunksLoading(false);
+    }
+  };
+
+  // =====================================================
+  // INITIAL LOAD
+  // =====================================================
+
   useEffect(() => {
     loadDocuments();
   }, []);
 
-  /*
-   * Handle file selection
-   */
+  // =====================================================
+  // FILE SELECTION
+  // =====================================================
+
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
 
     if (!file) {
+      setSelectedFile(null);
       return;
     }
 
-    const allowedTypes = [".pdf", ".docx", ".pptx", ".txt"];
+    const allowedExtensions = [".pdf", ".docx", ".pptx", ".txt"];
 
     const extension = "." + file.name.split(".").pop()?.toLowerCase();
 
-    if (!allowedTypes.includes(extension)) {
+    if (!extension || !allowedExtensions.includes(extension)) {
       setError("Unsupported file type. Please select PDF, DOCX, PPTX, or TXT.");
 
       setSelectedFile(null);
@@ -91,305 +163,426 @@ function Documents() {
     }
 
     setError("");
-    setUploadMessage("");
-
     setSelectedFile(file);
   };
 
-  /*
-   * Upload document
-   */
+  // =====================================================
+  // UPLOAD DOCUMENT
+  // =====================================================
+
   const handleUpload = async () => {
     if (!selectedFile) {
-      setError("Please select a file first.");
+      setError("Please select a document first.");
 
       return;
     }
 
     try {
-      setUploading(true);
-
+      setLoading(true);
       setError("");
-      setUploadMessage("");
+      setSuccessMessage("");
 
-      await uploadDocument(selectedFile);
+      const result = await uploadDocument(selectedFile);
 
-      setUploadMessage("Document uploaded and processed successfully.");
+      setSuccessMessage(
+        `Document uploaded successfully. Created ${result.parent_chunk_count} parent chunks and ${result.child_chunk_count} child chunks.`,
+      );
 
       setSelectedFile(null);
 
-      /*
-       * Refresh document list
-       */
       await loadDocuments();
     } catch (err) {
       console.error(err);
 
       setError("Document upload failed. Please check the backend.");
     } finally {
-      setUploading(false);
+      setLoading(false);
     }
   };
 
-  /*
-   * Open document
-   */
-  const handleDocumentClick = async (document: DocumentItem) => {
-    try {
-      setLoadingDocument(true);
+  // =====================================================
+  // FORMAT FILE SIZE
+  // =====================================================
 
-      setError("");
-
-      const data = await getDocument(document.file_id);
-
-      setSelectedDocument(document);
-
-      setDocumentText(data.extracted_text || "");
-    } catch (err) {
-      console.error(err);
-
-      setError("Failed to load document.");
-    } finally {
-      setLoadingDocument(false);
+  const formatFileSize = (bytes: number | null) => {
+    if (bytes === null || bytes === undefined) {
+      return "Unknown";
     }
+
+    if (bytes < 1024) {
+      return `${bytes} B`;
+    }
+
+    if (bytes < 1024 * 1024) {
+      return `${(bytes / 1024).toFixed(1)} KB`;
+    }
+
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
   };
 
-  /*
-   * Close document viewer
-   */
-  const handleCloseDocument = () => {
-    setSelectedDocument(null);
+  // =====================================================
+  // GET PARENT CHUNKS
+  // =====================================================
 
-    setDocumentText("");
-  };
+  const parentChunks = chunks.filter((chunk) => chunk.chunk_level === "parent");
 
-  /*
-   * Format file size
-   */
-  const formatFileSize = (size: number | null) => {
-    if (size === null) {
-      return "-";
-    }
-
-    if (size < 1024) {
-      return `${size} B`;
-    }
-
-    if (size < 1024 * 1024) {
-      return `${(size / 1024).toFixed(1)} KB`;
-    }
-
-    return `${(size / (1024 * 1024)).toFixed(1)} MB`;
-  };
+  // =====================================================
+  // RENDER
+  // =====================================================
 
   return (
-    <div className="min-h-screen bg-gray-50 p-8">
-      <div className="mx-auto max-w-6xl">
-        {/* PAGE HEADER */}
+    <div className="min-h-screen bg-gray-50 p-6">
+      <div className="mx-auto max-w-7xl">
+        {/* =================================================
+            PAGE HEADER
+        ================================================= */}
 
         <div className="mb-8">
           <h1 className="text-3xl font-bold text-gray-900">Documents</h1>
 
           <p className="mt-2 text-gray-600">
-            Upload and manage your documents.
+            Upload, inspect, and explore your processed documents.
           </p>
         </div>
 
-        {/* UPLOAD SECTION */}
+        {/* =================================================
+            MESSAGES
+        ================================================= */}
 
-        <div className="mb-8 rounded-xl bg-white p-6 shadow">
-          <h2 className="mb-4 text-xl font-semibold">Upload Document</h2>
+        {error && (
+          <div className="mb-6 rounded-lg border border-red-200 bg-red-50 p-4 text-red-700">
+            {error}
+          </div>
+        )}
 
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+        {successMessage && (
+          <div className="mb-6 rounded-lg border border-green-200 bg-green-50 p-4 text-green-700">
+            {successMessage}
+          </div>
+        )}
+
+        {/* =================================================
+            UPLOAD SECTION
+        ================================================= */}
+
+        <div className="mb-8 rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
+          <h2 className="mb-4 text-xl font-semibold text-gray-900">
+            Upload Document
+          </h2>
+
+          <div className="flex flex-col gap-4 md:flex-row md:items-center">
             <input
               type="file"
               accept=".pdf,.docx,.pptx,.txt"
               onChange={handleFileChange}
-              className="block w-full rounded-lg border border-gray-300 p-2"
+              className="block w-full rounded-lg border border-gray-300 bg-white p-2 text-sm text-gray-700"
             />
 
             <button
               onClick={handleUpload}
-              disabled={uploading || !selectedFile}
-              className="rounded-lg bg-black px-6 py-2 text-white transition hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-50"
+              disabled={loading || !selectedFile}
+              className="rounded-lg bg-blue-600 px-6 py-2.5 font-medium text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-gray-400"
             >
-              {uploading ? "Uploading..." : "Upload"}
+              {loading ? "Processing..." : "Upload"}
             </button>
           </div>
-
-          {/* SELECTED FILE */}
 
           {selectedFile && (
-            <p className="mt-3 text-sm text-gray-600">
-              Selected: {selectedFile.name}
-            </p>
-          )}
-
-          {/* SUCCESS MESSAGE */}
-
-          {uploadMessage && (
-            <p className="mt-3 text-sm text-green-600">{uploadMessage}</p>
-          )}
-
-          {/* ERROR MESSAGE */}
-
-          {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
-        </div>
-
-        {/* DOCUMENT LIST */}
-
-        <div className="rounded-xl bg-white p-6 shadow">
-          <div className="mb-5 flex items-center justify-between">
-            <div>
-              <h2 className="text-xl font-semibold">Your Documents</h2>
-
-              <p className="mt-1 text-sm text-gray-500">
-                {documents.length} document
-                {documents.length !== 1 ? "s" : ""}
-              </p>
-            </div>
-
-            <button
-              onClick={loadDocuments}
-              disabled={loading}
-              className="rounded-lg border border-gray-300 px-4 py-2 text-sm transition hover:bg-gray-50 disabled:opacity-50"
-            >
-              {loading ? "Loading..." : "Refresh"}
-            </button>
-          </div>
-
-          {/* LOADING */}
-
-          {loading ? (
-            <div className="py-10 text-center">
-              <p className="text-gray-500">Loading documents...</p>
-            </div>
-          ) : documents.length === 0 ? (
-            /* EMPTY STATE */
-
-            <div className="py-10 text-center">
-              <p className="text-gray-500">No documents uploaded yet.</p>
-
-              <p className="mt-2 text-sm text-gray-400">
-                Upload a PDF, DOCX, PPTX, or TXT file to get started.
-              </p>
-            </div>
-          ) : (
-            /* DOCUMENT TABLE */
-
-            <div className="overflow-x-auto">
-              <table className="w-full border-collapse">
-                <thead>
-                  <tr className="border-b text-left text-sm text-gray-500">
-                    <th className="px-4 py-3">Document</th>
-
-                    <th className="px-4 py-3">Type</th>
-
-                    <th className="px-4 py-3">Size</th>
-
-                    <th className="px-4 py-3">Status</th>
-
-                    <th className="px-4 py-3">Uploaded</th>
-                  </tr>
-                </thead>
-
-                <tbody>
-                  {documents.map((document) => (
-                    <tr
-                      key={document.file_id}
-                      className="border-b last:border-b-0 hover:bg-gray-50"
-                    >
-                      {/* DOCUMENT NAME */}
-
-                      <td className="px-4 py-4">
-                        <button
-                          onClick={() => handleDocumentClick(document)}
-                          className="text-left font-medium text-gray-900 hover:underline"
-                        >
-                          {document.filename}
-                        </button>
-                      </td>
-
-                      {/* TYPE */}
-
-                      <td className="px-4 py-4 uppercase text-gray-600">
-                        {document.file_type.replace(".", "")}
-                      </td>
-
-                      {/* SIZE */}
-
-                      <td className="px-4 py-4 text-gray-600">
-                        {formatFileSize(document.file_size)}
-                      </td>
-
-                      {/* STATUS */}
-
-                      <td className="px-4 py-4">
-                        <span className="rounded-full bg-green-100 px-3 py-1 text-xs font-medium text-green-700">
-                          {document.status}
-                        </span>
-                      </td>
-
-                      {/* DATE */}
-
-                      <td className="px-4 py-4 text-sm text-gray-500">
-                        {new Date(document.created_at).toLocaleString()}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            <div className="mt-3 text-sm text-gray-600">
+              Selected: <span className="font-medium">{selectedFile.name}</span>
             </div>
           )}
         </div>
 
-        {/* DOCUMENT VIEWER */}
+        {/* =================================================
+            MAIN CONTENT
+        ================================================= */}
 
-        {selectedDocument && (
-          <div className="mt-8 rounded-xl bg-white p-6 shadow">
-            {/* VIEWER HEADER */}
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+          {/* =================================================
+              DOCUMENT LIST
+          ================================================= */}
 
-            <div className="mb-6 flex items-center justify-between">
-              <div>
-                <h2 className="text-xl font-semibold text-gray-900">
-                  {selectedDocument.filename}
-                </h2>
-
-                <p className="mt-1 text-sm text-gray-500">
-                  {selectedDocument.file_type.toUpperCase()}
-
-                  {" · "}
-
-                  {formatFileSize(selectedDocument.file_size)}
-                </p>
-              </div>
+          <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="text-xl font-semibold text-gray-900">Documents</h2>
 
               <button
-                onClick={handleCloseDocument}
-                className="rounded-lg border border-gray-300 px-4 py-2 text-sm transition hover:bg-gray-50"
+                onClick={loadDocuments}
+                className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50"
               >
-                Close
+                Refresh
               </button>
             </div>
 
-            {/* DOCUMENT CONTENT */}
-
-            {loadingDocument ? (
-              <div className="py-10 text-center">
-                <p className="text-gray-500">Loading document...</p>
-              </div>
+            {documentsLoading ? (
+              <p className="text-gray-500">Loading documents...</p>
+            ) : documents.length === 0 ? (
+              <p className="text-gray-500">No documents uploaded yet.</p>
             ) : (
-              <div className="max-h-150 overflow-y-auto rounded-lg bg-gray-50 p-6">
-                <pre className="whitespace-pre-wrap font-sans text-sm leading-7 text-gray-800">
-                  {documentText || "No extracted text available."}
-                </pre>
+              <div className="space-y-3">
+                {documents.map((document) => (
+                  <button
+                    key={document.file_id}
+                    onClick={() => loadDocument(document.file_id)}
+                    className={`w-full rounded-lg border p-4 text-left transition ${
+                      selectedDocument?.file_id === document.file_id
+                        ? "border-blue-500 bg-blue-50"
+                        : "border-gray-200 hover:bg-gray-50"
+                    }`}
+                  >
+                    <div className="flex items-start gap-3">
+                      <div className="text-2xl">📄</div>
+
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate font-medium text-gray-900">
+                          {document.filename}
+                        </div>
+
+                        <div className="mt-1 text-xs text-gray-500">
+                          {document.file_type} •{" "}
+                          {formatFileSize(document.file_size)}
+                        </div>
+
+                        <div className="mt-2">
+                          <span className="rounded-full bg-green-100 px-2 py-1 text-xs font-medium text-green-700">
+                            {document.status}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  </button>
+                ))}
               </div>
             )}
           </div>
-        )}
+
+          {/* =================================================
+              DOCUMENT DETAILS + CHUNKS
+          ================================================= */}
+
+          <div className="lg:col-span-2">
+            {!selectedDocument ? (
+              <div className="flex min-h-100 items-center justify-center rounded-xl border border-gray-200 bg-white p-8 shadow-sm">
+                <div className="text-center">
+                  <div className="mb-3 text-5xl">📄</div>
+
+                  <h2 className="text-xl font-semibold text-gray-800">
+                    Select a document
+                  </h2>
+
+                  <p className="mt-2 text-gray-500">
+                    Select a document from the list to view its extracted text
+                    and hierarchical chunks.
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-6">
+                {/* =================================================
+                    DOCUMENT INFORMATION
+                ================================================= */}
+
+                <div className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
+                  <div className="mb-5 flex items-start justify-between">
+                    <div>
+                      <h2 className="text-2xl font-bold text-gray-900">
+                        {selectedDocument.filename}
+                      </h2>
+
+                      <p className="mt-1 text-sm text-gray-500">
+                        {selectedDocument.file_type} •{" "}
+                        {formatFileSize(selectedDocument.file_size)}
+                      </p>
+                    </div>
+
+                    <span className="rounded-full bg-green-100 px-3 py-1 text-sm font-medium text-green-700">
+                      {selectedDocument.status}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+                    <div className="rounded-lg bg-gray-50 p-3">
+                      <div className="text-xs text-gray-500">Document ID</div>
+
+                      <div className="mt-1 font-semibold text-gray-800">
+                        {selectedDocument.id}
+                      </div>
+                    </div>
+
+                    <div className="rounded-lg bg-gray-50 p-3">
+                      <div className="text-xs text-gray-500">Total Chunks</div>
+
+                      <div className="mt-1 font-semibold text-gray-800">
+                        {chunks.length}
+                      </div>
+                    </div>
+
+                    <div className="rounded-lg bg-gray-50 p-3">
+                      <div className="text-xs text-gray-500">Parent Chunks</div>
+
+                      <div className="mt-1 font-semibold text-gray-800">
+                        {parentChunks.length}
+                      </div>
+                    </div>
+
+                    <div className="rounded-lg bg-gray-50 p-3">
+                      <div className="text-xs text-gray-500">Child Chunks</div>
+
+                      <div className="mt-1 font-semibold text-gray-800">
+                        {
+                          chunks.filter(
+                            (chunk) => chunk.chunk_level === "child",
+                          ).length
+                        }
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* =================================================
+                    EXTRACTED TEXT
+                ================================================= */}
+
+                <div className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
+                  <h2 className="mb-4 text-xl font-semibold text-gray-900">
+                    Extracted Text
+                  </h2>
+
+                  <div className="max-h-96 overflow-y-auto rounded-lg bg-gray-50 p-4">
+                    <pre className="whitespace-pre-wrap font-sans text-sm leading-6 text-gray-700">
+                      {selectedDocument.extracted_text ||
+                        "No extracted text available."}
+                    </pre>
+                  </div>
+                </div>
+
+                {/* =================================================
+                    HIERARCHICAL CHUNKS
+                ================================================= */}
+
+                <div className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
+                  <div className="mb-5">
+                    <h2 className="text-xl font-semibold text-gray-900">
+                      Hierarchical Chunks
+                    </h2>
+
+                    <p className="mt-1 text-sm text-gray-500">
+                      Parent chunks contain broader context. Child chunks belong
+                      to their respective parent chunks.
+                    </p>
+                  </div>
+
+                  {chunksLoading ? (
+                    <div className="py-10 text-center text-gray-500">
+                      Loading chunks...
+                    </div>
+                  ) : chunks.length === 0 ? (
+                    <div className="rounded-lg bg-gray-50 p-6 text-center text-gray-500">
+                      No chunks found.
+                    </div>
+                  ) : (
+                    <div className="space-y-5">
+                      {parentChunks.map((parent) => {
+                        const children = chunks.filter(
+                          (child) =>
+                            child.chunk_level === "child" &&
+                            child.parent_chunk_id === parent.id,
+                        );
+
+                        return (
+                          <div
+                            key={parent.id}
+                            className="rounded-xl border border-blue-200 bg-blue-50 p-5"
+                          >
+                            {/* Parent */}
+
+                            <div className="flex items-start gap-3">
+                              <div className="text-xl">🟦</div>
+
+                              <div className="min-w-0 flex-1">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <span className="font-semibold text-blue-900">
+                                    Parent Chunk #{parent.id}
+                                  </span>
+
+                                  <span className="rounded-full bg-blue-200 px-2 py-0.5 text-xs font-medium text-blue-800">
+                                    parent
+                                  </span>
+                                </div>
+
+                                <div className="mt-2 text-sm text-blue-800">
+                                  <span className="font-medium">Section:</span>{" "}
+                                  {parent.section_title || "Untitled"}
+                                </div>
+
+                                <div className="mt-3 rounded-lg border border-blue-200 bg-white p-4">
+                                  <div className="mb-2 text-xs font-medium uppercase tracking-wide text-gray-500">
+                                    Parent Text
+                                  </div>
+
+                                  <p className="whitespace-pre-wrap text-sm leading-6 text-gray-700">
+                                    {parent.chunk_text}
+                                  </p>
+                                </div>
+                              </div>
+                            </div>
+
+                            {/* Children */}
+
+                            {children.length > 0 && (
+                              <div className="ml-8 mt-4 space-y-3 border-l-2 border-green-300 pl-5">
+                                {children.map((child) => (
+                                  <div
+                                    key={child.id}
+                                    className="rounded-lg border border-green-200 bg-green-50 p-4"
+                                  >
+                                    <div className="flex items-start gap-3">
+                                      <div className="text-lg">🟩</div>
+
+                                      <div className="min-w-0 flex-1">
+                                        <div className="flex flex-wrap items-center gap-2">
+                                          <span className="font-semibold text-green-900">
+                                            Child Chunk #{child.id}
+                                          </span>
+
+                                          <span className="rounded-full bg-green-200 px-2 py-0.5 text-xs font-medium text-green-800">
+                                            child
+                                          </span>
+                                        </div>
+
+                                        <div className="mt-1 text-xs text-green-700">
+                                          Parent ID: {child.parent_chunk_id}
+                                        </div>
+
+                                        <div className="mt-3 rounded-lg border border-green-200 bg-white p-4">
+                                          <div className="mb-2 text-xs font-medium uppercase tracking-wide text-gray-500">
+                                            Child Text
+                                          </div>
+
+                                          <p className="whitespace-pre-wrap text-sm leading-6 text-gray-700">
+                                            {child.chunk_text}
+                                          </p>
+                                        </div>
+                                      </div>
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
       </div>
     </div>
   );
-}
+};
 
 export default Documents;

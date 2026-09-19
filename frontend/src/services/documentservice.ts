@@ -25,3 +25,9 @@ export const getDocument = async (fileId: string) => {
 
   return response.data;
 };
+
+export const getDocumentChunks = async (fileId: string) => {
+  const response = await api.get(`/api/documents/${fileId}/chunks`);
+
+  return response.data;
+};

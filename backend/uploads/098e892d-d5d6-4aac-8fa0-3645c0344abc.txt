@@ -1,0 +1,123 @@
+🚀 Top 50 React Interview Questions That Companies Ask (TCS, Infosys, Accenture, Cognizant, Capgemini, Deloitte, Amazon, Microsoft, etc.)
+
+These are the questions that appear repeatedly in React interviews.
+
+🔰 Beginner (Must Know)
+What is React?
+Why is React called a library?
+Features of React.
+What is JSX?
+JSX vs HTML.
+Can browsers understand JSX?
+What is Babel?
+What is a Component?
+Functional Component vs Class Component.
+What is the Virtual DOM?
+Virtual DOM vs Real DOM.
+What is Reconciliation?
+Explain the Diffing Algorithm.
+What are Props?
+Props vs State.
+What is State?
+Why shouldn't state be mutated directly?
+What is one-way data binding?
+Explain React rendering.
+Why is React fast?
+🔥 Hooks (Most Asked)
+What is useState?
+Why is state asynchronous?
+Explain Functional State Updates.
+What is useEffect?
+Explain the dependency array.
+Explain the three types of useEffect.
+What is the cleanup function?
+Why is cleanup important?
+What is useRef?
+useRef vs useState.
+What is useMemo?
+What is useCallback?
+useMemo vs useCallback.
+What is React.memo?
+React.memo vs useMemo.
+🔥 Component Communication
+Parent to Child Communication.
+Child to Parent Communication.
+What is Prop Drilling?
+Problems with Prop Drilling.
+Context API.
+Context API vs Redux.
+What are Custom Hooks?
+🔥 Forms & Events
+Controlled Components.
+Uncontrolled Components.
+Synthetic Events.
+Event Handling in React.
+🔥 Routing
+What is React Router?
+Link vs <a>.
+useNavigate.
+useParams.
+⭐ Advanced (Frequently Asked in Product Companies)
+What is React Fiber?
+What is Hydration?
+CSR vs SSR.
+React vs Next.js.
+Lazy Loading.
+Suspense.
+Code Splitting.
+Error Boundaries.
+Portals.
+Fragments.
+Higher Order Components (HOC).
+Render Props.
+Keys in React.
+Why shouldn't array index be used as a key?
+How do you optimize a React application?
+What causes unnecessary re-renders?
+How do you prevent unnecessary re-renders?
+Explain Strict Mode.
+What are the Rules of Hooks?
+What is batching in React?
+useEffect vs useLayoutEffect.
+How do you fetch data in React?
+How do you handle loading and error states?
+How do you cancel an API request?
+Explain the React lifecycle.
+How does React update the DOM internally?
+💻 Coding Questions (Very Important)
+
+These are commonly asked in live coding rounds:
+
+Counter App
+Todo App
+Calculator
+Stopwatch
+Digital Clock
+Search Filter
+Debounce Search
+Accordion
+Tabs Component
+Image Slider
+Carousel
+Pagination
+Infinite Scroll
+Modal
+Shopping Cart
+CRUD using API
+Login Form
+OTP Input
+Password Strength Checker
+Weather App
+Notes App
+Expense Tracker
+Multi-Step Form
+Drag and Drop List
+Nested Comments
+Theme Toggle (Dark/Light)
+File Upload
+Progress Bar
+Star Rating Component
+Autocomplete Search
+
+
+title -ClickCart – Responsive E-Commerce Website

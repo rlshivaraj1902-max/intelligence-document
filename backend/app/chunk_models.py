@@ -5,6 +5,7 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     Integer,
+    String,
     Text,
 )
 
@@ -30,9 +31,34 @@ class DocumentChunk(Base):
         index=True,
     )
 
+    parent_chunk_id = Column(
+        Integer,
+        ForeignKey(
+            "document_chunks.id",
+            ondelete="CASCADE",
+        ),
+        nullable=True,
+        index=True,
+    )
+
     chunk_index = Column(
         Integer,
         nullable=False,
+    )
+
+    chunk_level = Column(
+        String(20),
+        nullable=False,
+    )
+
+    section_index = Column(
+        Integer,
+        nullable=True,
+    )
+
+    section_title = Column(
+        String(500),
+        nullable=True,
     )
 
     chunk_text = Column(

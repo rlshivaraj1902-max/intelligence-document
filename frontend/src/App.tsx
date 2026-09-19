@@ -1,8 +1,8 @@
 import { BrowserRouter, Routes, Route } from "react-router-dom";
-import Home from "G:/intelligence document/frontend/src/pages/Home";
-import Documents from "G:/intelligence document/frontend/src/pages/Documents";
-import Navbar from "G:/intelligence document/frontend/src/components/navbar";
-import Sidebar from "G:/intelligence document/frontend/src/components/sidebar";
+import Home from "F:/intelligence document/frontend/src/pages/Home";
+import Documents from "F:/intelligence document/frontend/src/pages/Documents";
+import Navbar from "F:/intelligence document/frontend/src/components/navbar";
+import Sidebar from "F:/intelligence document/frontend/src/components/sidebar";
 
 function App() {
   return (
