@@ -1,7 +1,7 @@
 from pathlib import Path
 from uuid import uuid4
 
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -14,6 +14,10 @@ from app.services.document_processor import (
 from app.services.chunking_service import (
     create_hierarchical_chunks_from_units,
 )
+from app.services.embedding_service import (
+    embed_missing_chunks,
+)
+from app.services.answer_service import generate_grounded_answer
 
 
 router = APIRouter()
@@ -58,10 +62,10 @@ async def upload_document(
             ),
         )
 
-    file_id = str(uuid4())
+    storage_id = str(uuid4())
 
     saved_filename = (
-        f"{file_id}{file_extension}"
+        f"{storage_id}{file_extension}"
     )
 
     file_path = (
@@ -117,7 +121,7 @@ async def upload_document(
         # =================================================
 
         document = Document(
-            file_id=file_id,
+            file_id=f"pending-{storage_id}",
             filename=file.filename,
             saved_filename=saved_filename,
             file_path=str(file_path),
@@ -131,6 +135,9 @@ async def upload_document(
 
         # We need the database ID before creating
         # document_chunks.
+        db.flush()
+
+        document.file_id = f"FD{document.id:06d}"
         db.flush()
 
         # =================================================
@@ -175,6 +182,9 @@ async def upload_document(
                     "section_title"
                 ],
                 chunk_text=chunk["chunk_text"],
+                embedding_text=chunk["embedding_text"],
+                chunking_strategy=chunk["chunking_strategy"],
+                modality=chunk["modality"],
                 page_number=(
                     chunk["unit_number"]
                     if chunk["unit_type"]
@@ -235,6 +245,9 @@ async def upload_document(
                     "section_title"
                 ],
                 chunk_text=chunk["chunk_text"],
+                embedding_text=chunk["embedding_text"],
+                chunking_strategy=chunk["chunking_strategy"],
+                modality=chunk["modality"],
                 page_number=(
                     chunk["unit_number"]
                     if chunk["unit_type"]
@@ -248,9 +261,21 @@ async def upload_document(
             child_count += 1
 
         # =================================================
-        # 8. COMMIT EVERYTHING
+        # 8. COMMIT CHUNKS BEFORE CALLING GEMINI
         # =================================================
 
+        db.commit()
+
+        embedding_result = embed_missing_chunks(
+            db=db,
+            document_id=document.id,
+        )
+
+        document.status = (
+            "embedded"
+            if embedding_result["remaining"] == 0
+            else "embedding_failed"
+        )
         db.commit()
 
         db.refresh(document)
@@ -265,12 +290,21 @@ async def upload_document(
                 "and hierarchically chunked "
                 "successfully"
             ),
-            "file_id": file_id,
+            "file_id": document.file_id,
             "filename": file.filename,
             "saved_filename": saved_filename,
             "file_type": file_extension,
             "file_size": file_size,
             "status": document.status,
+            "embedding_processed": (
+                embedding_result["processed"]
+            ),
+            "embedding_failed": (
+                embedding_result["failed"]
+            ),
+            "embedding_remaining": (
+                embedding_result["remaining"]
+            ),
             "document_unit_count": len(
                 document_units
             ),
@@ -347,6 +381,52 @@ def get_documents(
 # This route must come BEFORE /{file_id}
 # =========================================================
 
+@router.get("/search")
+def search_documents(
+    query: str = Query(
+        ...,
+        min_length=1,
+        description="Natural-language search query",
+    ),
+    top_k: int = Query(
+        5,
+        ge=1,
+        le=50,
+        description="Maximum number of matching child chunks",
+    ),
+    db: Session = Depends(get_db),
+):
+    try:
+        results = search_similar_chunks(
+            db=db,
+            query=query,
+            top_k=top_k,
+        )
+    except ValueError as error:
+        raise HTTPException(
+            status_code=400,
+            detail=str(error),
+        ) from error
+
+    try:
+        answer, sources = generate_grounded_answer(
+            question=query,
+            results=results,
+        )
+    except ValueError as error:
+        raise HTTPException(
+            status_code=502,
+            detail=str(error),
+        ) from error
+
+    return {
+        "query": query.strip(),
+        "count": len(results),
+        "answer": answer,
+        "sources": sources,
+        "results": results,
+    }
+
 @router.get("/{file_id}/chunks")
 def get_document_chunks(
     file_id: str,
@@ -401,6 +481,11 @@ def get_document_chunks(
                     chunk.page_number
                 ),
                 "chunk_text": chunk.chunk_text,
+                "embedding_text": chunk.embedding_text,
+                "chunking_strategy": (
+                    chunk.chunking_strategy
+                ),
+                "modality": chunk.modality,
                 "created_at": chunk.created_at,
             }
             for chunk in chunks
@@ -409,30 +494,147 @@ def get_document_chunks(
 
 
 
-
-
-
-@router.get("/search")
-def search_documents(
-    query: str,
-    top_k: int = 5,
+@router.get("/{file_id}/chunks/{chunk_id}")
+def get_document_chunk(
+    file_id: str,
+    chunk_id: int,
     db: Session = Depends(get_db),
 ):
-    """
-    Semantic search across all document chunks.
-    """
-
-    results = search_similar_chunks(
-        db=db,
-        query=query,
-        top_k=top_k,
+    document = (
+        db.query(Document)
+        .filter(Document.file_id == file_id)
+        .first()
     )
 
+    if document is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Document not found",
+        )
+
+    chunk = (
+        db.query(DocumentChunk)
+        .filter(
+            DocumentChunk.id == chunk_id,
+            DocumentChunk.document_id == document.id,
+        )
+        .first()
+    )
+
+    if chunk is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Chunk not found for this document",
+        )
+
     return {
-        "query": query,
-        "top_k": top_k,
-        "results": results,
+        "document_id": document.id,
+        "file_id": document.file_id,
+        "filename": document.filename,
+        "chunk": {
+            "id": chunk.id,
+            "chunk_index": chunk.chunk_index,
+            "chunk_level": chunk.chunk_level,
+            "parent_chunk_id": chunk.parent_chunk_id,
+            "section_index": chunk.section_index,
+            "section_title": chunk.section_title,
+            "page_number": chunk.page_number,
+            "chunk_text": chunk.chunk_text,
+            "embedding_text": chunk.embedding_text,
+            "chunking_strategy": chunk.chunking_strategy,
+            "modality": chunk.modality,
+            "created_at": chunk.created_at,
+        },
     }
+
+
+@router.delete("/{file_id}/chunks/{chunk_id}")
+def delete_document_chunk(
+    file_id: str,
+    chunk_id: int,
+    db: Session = Depends(get_db),
+):
+    document = (
+        db.query(Document)
+        .filter(Document.file_id == file_id)
+        .first()
+    )
+
+    if document is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Document not found",
+        )
+
+    chunk = (
+        db.query(DocumentChunk)
+        .filter(
+            DocumentChunk.id == chunk_id,
+            DocumentChunk.document_id == document.id,
+        )
+        .first()
+    )
+
+    if chunk is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Chunk not found for this document",
+        )
+
+    try:
+        db.delete(chunk)
+        db.commit()
+    except Exception as error:
+        db.rollback()
+        raise HTTPException(
+            status_code=500,
+            detail=f"Chunk deletion failed: {str(error)}",
+        )
+
+    return {
+        "message": "Chunk deleted successfully",
+        "file_id": file_id,
+        "chunk_id": chunk_id,
+    }
+
+
+@router.delete("/{file_id}")
+def delete_document(
+    file_id: str,
+    db: Session = Depends(get_db),
+):
+    document = (
+        db.query(Document)
+        .filter(Document.file_id == file_id)
+        .first()
+    )
+
+    if document is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Document not found",
+        )
+
+    stored_file_path = Path(document.file_path)
+
+    try:
+        if stored_file_path.exists():
+            stored_file_path.unlink()
+
+        db.delete(document)
+        db.commit()
+    except Exception as error:
+        db.rollback()
+        raise HTTPException(
+            status_code=500,
+            detail=f"Document deletion failed: {str(error)}",
+        )
+
+    return {
+        "message": "Document and its chunks deleted successfully",
+        "file_id": file_id,
+    }
+
 
 # =========================================================
 # GET SINGLE DOCUMENT

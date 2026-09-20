@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
 
 import {
+  deleteDocument,
   getDocument,
   getDocumentChunks,
   getDocuments,
+  searchDocuments,
   uploadDocument,
 } from "../services/documentservice";
 
@@ -45,6 +47,29 @@ interface DocumentChunk {
   created_at: string;
 }
 
+interface SearchResult {
+  chunk_id: number;
+  document_id: number;
+  parent_chunk_id: number | null;
+  chunk_index: number;
+  chunk_level: string;
+  section_index: number | null;
+  section_title: string | null;
+  page_number: number | null;
+  chunk_text: string;
+  similarity: number;
+}
+
+interface SearchSource {
+  citation: number;
+  document_id: number;
+  filename: string | null;
+  page_number: number | null;
+  section_title: string | null;
+  chunk_id: number;
+  similarity: number;
+}
+
 const Documents = () => {
   const [documents, setDocuments] = useState<DocumentItem[]>([]);
 
@@ -57,6 +82,8 @@ const Documents = () => {
 
   const [loading, setLoading] = useState(false);
 
+  const [deletingFileId, setDeletingFileId] = useState<string | null>(null);
+
   const [documentsLoading, setDocumentsLoading] = useState(true);
 
   const [chunksLoading, setChunksLoading] = useState(false);
@@ -64,6 +91,18 @@ const Documents = () => {
   const [error, setError] = useState<string>("");
 
   const [successMessage, setSuccessMessage] = useState<string>("");
+
+  const [searchQuery, setSearchQuery] = useState("");
+
+  const [searchResults, setSearchResults] = useState<SearchResult[]>([]);
+
+  const [searchAnswer, setSearchAnswer] = useState("");
+
+  const [searchSources, setSearchSources] = useState<SearchSource[]>([]);
+
+  const [searchLoading, setSearchLoading] = useState(false);
+
+  const [searchSubmitted, setSearchSubmitted] = useState(false);
 
   // =====================================================
   // LOAD DOCUMENTS
@@ -191,12 +230,78 @@ const Documents = () => {
       setSelectedFile(null);
 
       await loadDocuments();
+      await loadDocument(result.file_id);
     } catch (err) {
       console.error(err);
 
       setError("Document upload failed. Please check the backend.");
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleSearch = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+
+    const query = searchQuery.trim();
+
+    if (!query) {
+      setError("Enter a search query first.");
+      return;
+    }
+
+    try {
+      setSearchLoading(true);
+      setSearchSubmitted(true);
+      setError("");
+
+      const data = await searchDocuments(query);
+
+      setSearchAnswer(data.answer || "");
+      setSearchSources(data.sources || []);
+      setSearchResults(data.results || []);
+    } catch (err) {
+      console.error("Semantic search failed:", err);
+      setSearchAnswer("");
+      setSearchSources([]);
+      setSearchResults([]);
+      setError("Semantic search failed. Please check the backend.");
+    } finally {
+      setSearchLoading(false);
+    }
+  };
+
+  const handleDelete = async (document: DocumentItem) => {
+    const confirmed = window.confirm(
+      `Delete "${document.filename}"? This will also delete its chunks and cannot be undone.`,
+    );
+
+    if (!confirmed) {
+      return;
+    }
+
+    try {
+      setDeletingFileId(document.file_id);
+      setError("");
+      setSuccessMessage("");
+
+      await deleteDocument(document.file_id);
+
+      if (selectedDocument?.file_id === document.file_id) {
+        setSelectedDocument(null);
+        setChunks([]);
+      }
+
+      setSuccessMessage(
+        `Document "${document.filename}" deleted successfully.`,
+      );
+      await loadDocuments();
+    } catch (err) {
+      console.error("Failed to delete document:", err);
+
+      setError("Failed to delete document. Please check the backend.");
+    } finally {
+      setDeletingFileId(null);
     }
   };
 
@@ -243,6 +348,111 @@ const Documents = () => {
           <p className="mt-2 text-gray-600">
             Upload, inspect, and explore your processed documents.
           </p>
+        </div>
+
+        <div className="mb-8 rounded-xl border border-indigo-200 bg-indigo-50 p-6 shadow-sm">
+          <div className="mb-4">
+            <h2 className="text-xl font-semibold text-gray-900">
+              Semantic Search
+            </h2>
+
+            <p className="mt-1 text-sm text-gray-600">
+              Search the meaning of your indexed document chunks.
+            </p>
+          </div>
+
+          <form
+            onSubmit={handleSearch}
+            className="flex flex-col gap-3 sm:flex-row"
+          >
+            <input
+              value={searchQuery}
+              onChange={(event) => setSearchQuery(event.target.value)}
+              placeholder="Ask a question about your documents"
+              className="min-w-0 flex-1 rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm text-gray-900 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200"
+              aria-label="Semantic search query"
+            />
+
+            <button
+              type="submit"
+              disabled={searchLoading}
+              className="rounded-lg bg-indigo-600 px-6 py-2.5 font-medium text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:bg-gray-400"
+            >
+              {searchLoading ? "Searching..." : "Search"}
+            </button>
+          </form>
+
+          {searchSubmitted && !searchLoading && (
+            <div className="mt-5">
+              {searchResults.length === 0 ? (
+                <p className="rounded-lg bg-white p-4 text-sm text-gray-600">
+                  {searchAnswer || "No matching information found."}
+                </p>
+              ) : (
+                <div className="space-y-4">
+                  <article className="rounded-lg border border-indigo-200 bg-white p-5">
+                    <h3 className="text-sm font-semibold uppercase tracking-wide text-indigo-700">
+                      Answer
+                    </h3>
+                    <p className="mt-3 whitespace-pre-wrap text-base leading-7 text-gray-800">
+                      {searchAnswer}
+                    </p>
+                  </article>
+
+                  <div>
+                    <h3 className="mb-2 text-sm font-semibold text-gray-700">
+                      Sources
+                    </h3>
+                    <div className="space-y-2">
+                      {searchSources.map((source) => (
+                        <div
+                          key={source.chunk_id}
+                          className="rounded-lg border border-gray-200 bg-white px-4 py-3 text-sm"
+                        >
+                          <span className="font-semibold text-gray-900">
+                            [Source {source.citation}]{" "}
+                            {source.filename || "Unknown document"}
+                          </span>
+                          <span className="ml-2 text-gray-500">
+                            {source.section_title || "Untitled section"}
+                            {source.page_number !== null &&
+                              ` · Page ${source.page_number}`}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  <details className="rounded-lg border border-gray-200 bg-white p-4">
+                    <summary className="cursor-pointer text-sm font-semibold text-gray-700">
+                      Retrieved evidence ({searchResults.length})
+                    </summary>
+                    <div className="mt-3 space-y-3">
+                      {searchResults.map((result, index) => (
+                        <article
+                          key={result.chunk_id}
+                          className="border-t border-gray-100 pt-3"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="text-sm font-semibold text-gray-900">
+                              #{index + 1}{" "}
+                              {result.section_title || "Untitled section"}
+                            </div>
+                            <span className="text-xs font-semibold text-indigo-700">
+                              {(result.similarity * 100).toFixed(1)}% match
+                            </span>
+                          </div>
+                          <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-gray-700">
+                            {result.chunk_text}
+                          </p>
+                        </article>
+                      ))}
+                    </div>
+                  </details>
+                </div>
+              )}
+            </div>
+          )}
         </div>
 
         {/* =================================================
@@ -322,9 +532,8 @@ const Documents = () => {
             ) : (
               <div className="space-y-3">
                 {documents.map((document) => (
-                  <button
+                  <div
                     key={document.file_id}
-                    onClick={() => loadDocument(document.file_id)}
                     className={`w-full rounded-lg border p-4 text-left transition ${
                       selectedDocument?.file_id === document.file_id
                         ? "border-blue-500 bg-blue-50"
@@ -332,26 +541,44 @@ const Documents = () => {
                     }`}
                   >
                     <div className="flex items-start gap-3">
-                      <div className="text-2xl">📄</div>
+                      <button
+                        type="button"
+                        onClick={() => loadDocument(document.file_id)}
+                        className="flex min-w-0 flex-1 items-start gap-3 text-left"
+                      >
+                        <div className="text-2xl">📄</div>
 
-                      <div className="min-w-0 flex-1">
-                        <div className="truncate font-medium text-gray-900">
-                          {document.filename}
-                        </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="truncate font-medium text-gray-900">
+                            {document.filename}
+                          </div>
 
-                        <div className="mt-1 text-xs text-gray-500">
-                          {document.file_type} •{" "}
-                          {formatFileSize(document.file_size)}
-                        </div>
+                          <div className="mt-1 text-xs text-gray-500">
+                            {document.file_type} •{" "}
+                            {formatFileSize(document.file_size)}
+                          </div>
 
-                        <div className="mt-2">
-                          <span className="rounded-full bg-green-100 px-2 py-1 text-xs font-medium text-green-700">
-                            {document.status}
-                          </span>
+                          <div className="mt-2">
+                            <span className="rounded-full bg-green-100 px-2 py-1 text-xs font-medium text-green-700">
+                              {document.status}
+                            </span>
+                          </div>
                         </div>
-                      </div>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleDelete(document)}
+                        disabled={deletingFileId === document.file_id}
+                        className="shrink-0 rounded-md border border-red-200 px-2.5 py-1.5 text-xs font-medium text-red-600 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
+                        title={`Delete ${document.filename}`}
+                      >
+                        {deletingFileId === document.file_id
+                          ? "Deleting..."
+                          : "Delete"}
+                      </button>
                     </div>
-                  </button>
+                  </div>
                 ))}
               </div>
             )}

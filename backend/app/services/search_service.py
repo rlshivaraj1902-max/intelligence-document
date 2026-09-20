@@ -4,6 +4,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.chunk_models import DocumentChunk
+from app.models import Document
 from app.services.embedding_service import generate_embedding
 
 
@@ -44,10 +45,15 @@ def search_similar_chunks(
     statement = (
         select(
             DocumentChunk,
+            Document.filename,
             distance.label("distance"),
         )
+        .join(Document, Document.id == DocumentChunk.document_id)
         .where(
             DocumentChunk.embedding.is_not(None)
+        )
+        .where(
+            DocumentChunk.chunk_level == "child"
         )
         .order_by(distance)
         .limit(top_k)
@@ -59,7 +65,7 @@ def search_similar_chunks(
 
     search_results = []
 
-    for chunk, distance_value in results:
+    for chunk, filename, distance_value in results:
 
         similarity = 1 - float(
             distance_value
@@ -69,6 +75,7 @@ def search_similar_chunks(
             {
                 "chunk_id": chunk.id,
                 "document_id": chunk.document_id,
+                "filename": filename,
                 "parent_chunk_id": (
                     chunk.parent_chunk_id
                 ),

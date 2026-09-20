@@ -68,6 +68,23 @@ class DocumentChunk(Base):
         nullable=False,
     )
 
+    embedding_text = Column(
+        Text,
+        nullable=False,
+    )
+
+    chunking_strategy = Column(
+        String(50),
+        nullable=False,
+        default="hierarchical_semantic",
+    )
+
+    modality = Column(
+        String(30),
+        nullable=False,
+        default="text",
+    )
+
     page_number = Column(
         Integer,
         nullable=True,

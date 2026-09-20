@@ -20,6 +20,17 @@ export const getDocuments = async () => {
   return response.data;
 };
 
+export const searchDocuments = async (query: string, topK = 5) => {
+  const response = await api.get("/api/documents/search", {
+    params: {
+      query,
+      top_k: topK,
+    },
+  });
+
+  return response.data;
+};
+
 export const getDocument = async (fileId: string) => {
   const response = await api.get(`/api/documents/${fileId}`);
 
@@ -28,6 +39,20 @@ export const getDocument = async (fileId: string) => {
 
 export const getDocumentChunks = async (fileId: string) => {
   const response = await api.get(`/api/documents/${fileId}/chunks`);
+
+  return response.data;
+};
+
+export const deleteDocument = async (fileId: string) => {
+  const response = await api.delete(`/api/documents/${fileId}`);
+
+  return response.data;
+};
+
+export const deleteDocumentChunk = async (fileId: string, chunkId: number) => {
+  const response = await api.delete(
+    `/api/documents/${fileId}/chunks/${chunkId}`,
+  );
 
   return response.data;
 };

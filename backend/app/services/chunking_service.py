@@ -8,6 +8,8 @@ PARENT_CHUNK_OVERLAP = 300
 CHILD_CHUNK_SIZE = 700
 CHILD_CHUNK_OVERLAP = 100
 
+CHUNKING_STRATEGY = "hierarchical_semantic"
+
 
 # =========================================================
 # TEXT CLEANING
@@ -360,6 +362,14 @@ def create_unit_hierarchical_chunks(
                     ],
                     "section_title": section_title,
                     "chunk_text": parent_text,
+                    "embedding_text": build_embedding_text(
+                        section_title=section_title,
+                        unit_number=unit_number,
+                        unit_type=unit_type,
+                        chunk_text=parent_text,
+                    ),
+                    "chunking_strategy": CHUNKING_STRATEGY,
+                    "modality": "text",
                 }
             )
 
@@ -387,6 +397,14 @@ def create_unit_hierarchical_chunks(
                         ],
                         "section_title": section_title,
                         "chunk_text": child_text,
+                        "embedding_text": build_embedding_text(
+                            section_title=section_title,
+                            unit_number=unit_number,
+                            unit_type=unit_type,
+                            chunk_text=child_text,
+                        ),
+                        "chunking_strategy": CHUNKING_STRATEGY,
+                        "modality": "text",
                     }
                 )
 
@@ -539,4 +557,33 @@ def split_into_chunks(
         text,
         chunk_size=chunk_size,
         chunk_overlap=chunk_overlap,
+    )
+
+
+def build_embedding_text(
+    section_title: str,
+    unit_number: int,
+    unit_type: str,
+    chunk_text: str,
+) -> str:
+    """Build a self-contained representation for semantic retrieval."""
+
+    return (
+        f"Document {unit_type} {unit_number}. "
+        f"Section: {section_title}.\n\n"
+        f"{chunk_text.strip()}"
+    )
+
+
+def create_hierarchical_chunks(
+    text: str,
+    **kwargs: Any,
+) -> list[dict[str, Any]]:
+    """Create hierarchical chunks for a single logical document unit."""
+
+    return create_unit_hierarchical_chunks(
+        text=text,
+        unit_number=1,
+        unit_type="document",
+        **kwargs,
     )

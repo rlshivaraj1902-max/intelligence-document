@@ -25,6 +25,8 @@ MAX_RETRIES = 5
 # retry delay that we can extract.
 DEFAULT_RETRY_SECONDS = 10
 
+_gemini_client: genai.Client | None = None
+
 
 def get_gemini_client() -> genai.Client:
     """
@@ -34,7 +36,12 @@ def get_gemini_client() -> genai.Client:
     from the environment.
     """
 
-    return genai.Client()
+    global _gemini_client
+
+    if _gemini_client is None:
+        _gemini_client = genai.Client()
+
+    return _gemini_client
 
 
 def generate_embedding(
@@ -270,6 +277,7 @@ def generate_embeddings_with_retry(
 def embed_missing_chunks(
     db: Session,
     batch_size: int = EMBEDDING_BATCH_SIZE,
+    document_id: int | None = None,
 ) -> dict[str, Any]:
     """
     Generate and save embeddings for all chunks
@@ -283,13 +291,18 @@ def embed_missing_chunks(
             "batch_size must be greater than zero."
         )
 
-    total_chunks = (
-        db.query(DocumentChunk)
-        .filter(
-            DocumentChunk.embedding.is_(None)
-        )
-        .count()
+    missing_chunks_query = db.query(
+        DocumentChunk
+    ).filter(
+        DocumentChunk.embedding.is_(None)
     )
+
+    if document_id is not None:
+        missing_chunks_query = missing_chunks_query.filter(
+            DocumentChunk.document_id == document_id
+        )
+
+    total_chunks = missing_chunks_query.count()
 
     print(
         f"Chunks without embeddings: "
@@ -313,14 +326,18 @@ def embed_missing_chunks(
 
     while True:
 
+        chunks_query = db.query(DocumentChunk).filter(
+            DocumentChunk.embedding.is_(None)
+        )
+
+        if document_id is not None:
+            chunks_query = chunks_query.filter(
+                DocumentChunk.document_id == document_id
+            )
+
         chunks = (
-            db.query(DocumentChunk)
-            .filter(
-                DocumentChunk.embedding.is_(None)
-            )
-            .order_by(
-                DocumentChunk.id
-            )
+            chunks_query
+            .order_by(DocumentChunk.id)
             .limit(batch_size)
             .all()
         )
@@ -342,7 +359,7 @@ def embed_missing_chunks(
         try:
 
             texts = [
-                chunk.chunk_text
+                chunk.embedding_text
                 for chunk in chunks
             ]
 
@@ -371,13 +388,16 @@ def embed_missing_chunks(
                 chunks
             )
 
-            remaining = (
-                db.query(DocumentChunk)
-                .filter(
-                    DocumentChunk.embedding.is_(None)
-                )
-                .count()
+            remaining_query = db.query(DocumentChunk).filter(
+                DocumentChunk.embedding.is_(None)
             )
+
+            if document_id is not None:
+                remaining_query = remaining_query.filter(
+                    DocumentChunk.document_id == document_id
+                )
+
+            remaining = remaining_query.count()
 
             print(
                 f"Saved {len(chunks)} embeddings."
@@ -416,13 +436,16 @@ def embed_missing_chunks(
 
             break
 
-    remaining = (
-        db.query(DocumentChunk)
-        .filter(
-            DocumentChunk.embedding.is_(None)
-        )
-        .count()
+    remaining_query = db.query(DocumentChunk).filter(
+        DocumentChunk.embedding.is_(None)
     )
+
+    if document_id is not None:
+        remaining_query = remaining_query.filter(
+            DocumentChunk.document_id == document_id
+        )
+
+    remaining = remaining_query.count()
 
     print()
     print(
