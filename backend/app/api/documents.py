@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models import Document
 from app.chunk_models import DocumentChunk
+from app.services.search_service import search_similar_chunks
 from app.services.document_processor import (
     extract_document_units,
 )
@@ -406,6 +407,32 @@ def get_document_chunks(
         ],
     }
 
+
+
+
+
+
+@router.get("/search")
+def search_documents(
+    query: str,
+    top_k: int = 5,
+    db: Session = Depends(get_db),
+):
+    """
+    Semantic search across all document chunks.
+    """
+
+    results = search_similar_chunks(
+        db=db,
+        query=query,
+        top_k=top_k,
+    )
+
+    return {
+        "query": query,
+        "top_k": top_k,
+        "results": results,
+    }
 
 # =========================================================
 # GET SINGLE DOCUMENT
