@@ -1,35 +1,41 @@
-from dotenv import load_dotenv
-from openai import OpenAI
+import ollama
 
 
-load_dotenv()
+EMBEDDING_MODEL = "nomic-embed-text:latest"
 
 
-client = OpenAI()
-
-
-EMBEDDING_MODEL = "text-embedding-3-small"
-
-
-def generate_embedding(text: str) -> list[float]:
+def generate_embedding(
+    text: str,
+) -> list[float]:
     """
-    Generate an embedding vector for a single piece of text.
+    Generate an embedding vector for one text.
     """
 
     if not text or not text.strip():
-        raise ValueError("Text cannot be empty")
+        raise ValueError(
+            "Text cannot be empty."
+        )
 
-    response = client.embeddings.create(
+    response = ollama.embed(
         model=EMBEDDING_MODEL,
-        input=text,
+        input=text.strip(),
     )
 
-    return response.data[0].embedding
+    embeddings = response["embeddings"]
+
+    if not embeddings:
+        raise ValueError(
+            "Embedding model returned no embedding."
+        )
+
+    return embeddings[0]
 
 
-def generate_embeddings(texts: list[str]) -> list[list[float]]:
+def generate_embeddings(
+    texts: list[str],
+) -> list[list[float]]:
     """
-    Generate embedding vectors for multiple pieces of text.
+    Generate embeddings for multiple texts.
     """
 
     if not texts:
@@ -44,12 +50,9 @@ def generate_embeddings(texts: list[str]) -> list[list[float]]:
     if not cleaned_texts:
         return []
 
-    response = client.embeddings.create(
+    response = ollama.embed(
         model=EMBEDDING_MODEL,
         input=cleaned_texts,
     )
 
-    return [
-        item.embedding
-        for item in response.data
-    ]
+    return response["embeddings"]

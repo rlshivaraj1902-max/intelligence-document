@@ -9,6 +9,8 @@ from sqlalchemy import (
     Text,
 )
 
+from pgvector.sqlalchemy import Vector
+
 from app.database import Base
 
 
@@ -68,6 +70,11 @@ class DocumentChunk(Base):
 
     page_number = Column(
         Integer,
+        nullable=True,
+    )
+
+    embedding = Column(
+        Vector(768),
         nullable=True,
     )
 
