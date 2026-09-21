@@ -15,6 +15,10 @@ ALTER TABLE document_chunks
 ALTER TABLE document_chunks
     ADD COLUMN IF NOT EXISTS modality VARCHAR(30);
 
+CREATE INDEX IF NOT EXISTS document_chunks_chunk_text_fts_idx
+ON document_chunks
+USING GIN (to_tsvector('english', chunk_text));
+
 UPDATE document_chunks
 SET embedding_text = CONCAT(
         'Document page ', COALESCE(page_number::text, '1'),

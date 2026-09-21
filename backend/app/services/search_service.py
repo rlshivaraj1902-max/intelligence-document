@@ -1,11 +1,29 @@
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.chunk_models import DocumentChunk
 from app.models import Document
 from app.services.embedding_service import generate_embedding
+
+
+def _chunk_result(
+    chunk: DocumentChunk,
+    filename: str,
+) -> dict[str, Any]:
+    return {
+        "chunk_id": chunk.id,
+        "document_id": chunk.document_id,
+        "filename": filename,
+        "parent_chunk_id": chunk.parent_chunk_id,
+        "chunk_index": chunk.chunk_index,
+        "chunk_level": chunk.chunk_level,
+        "section_index": chunk.section_index,
+        "section_title": chunk.section_title,
+        "page_number": chunk.page_number,
+        "chunk_text": chunk.chunk_text,
+    }
 
 
 def search_similar_chunks(
@@ -71,34 +89,99 @@ def search_similar_chunks(
             distance_value
         )
 
-        search_results.append(
-            {
-                "chunk_id": chunk.id,
-                "document_id": chunk.document_id,
-                "filename": filename,
-                "parent_chunk_id": (
-                    chunk.parent_chunk_id
-                ),
-                "chunk_index": (
-                    chunk.chunk_index
-                ),
-                "chunk_level": (
-                    chunk.chunk_level
-                ),
-                "section_index": (
-                    chunk.section_index
-                ),
-                "section_title": (
-                    chunk.section_title
-                ),
-                "page_number": (
-                    chunk.page_number
-                ),
-                "chunk_text": (
-                    chunk.chunk_text
-                ),
-                "similarity": similarity,
-            }
-        )
+        result = _chunk_result(chunk, filename)
+        result["similarity"] = similarity
+        search_results.append(result)
 
     return search_results
+
+
+def search_keyword_chunks(
+    db: Session,
+    query: str,
+    top_k: int = 5,
+) -> list[dict[str, Any]]:
+    """Search child chunks using PostgreSQL full-text search."""
+
+    if not query or not query.strip():
+        raise ValueError("Search query cannot be empty.")
+
+    if top_k <= 0:
+        raise ValueError("top_k must be greater than zero.")
+
+    search_vector = func.to_tsvector(
+        "english",
+        DocumentChunk.chunk_text,
+    )
+    search_query = func.plainto_tsquery(
+        "english",
+        query.strip(),
+    )
+    rank = func.ts_rank_cd(search_vector, search_query)
+
+    statement = (
+        select(DocumentChunk, Document.filename, rank.label("rank"))
+        .join(Document, Document.id == DocumentChunk.document_id)
+        .where(DocumentChunk.chunk_level == "child")
+        .where(search_vector.op("@@")(search_query))
+        .order_by(rank.desc(), DocumentChunk.id)
+        .limit(top_k)
+    )
+
+    results = db.execute(statement).all()
+    search_results = []
+
+    for chunk, filename, rank_value in results:
+        result = _chunk_result(chunk, filename)
+        result["keyword_score"] = float(rank_value)
+        search_results.append(result)
+
+    return search_results
+
+
+def search_hybrid_chunks(
+    db: Session,
+    query: str,
+    top_k: int = 5,
+) -> list[dict[str, Any]]:
+    """Fuse semantic and PostgreSQL keyword results with reciprocal rank."""
+
+    if not query or not query.strip():
+        raise ValueError("Search query cannot be empty.")
+
+    if top_k <= 0:
+        raise ValueError("top_k must be greater than zero.")
+
+    semantic_results = search_similar_chunks(db, query, top_k)
+    keyword_results = search_keyword_chunks(db, query, top_k)
+    fused: dict[int, dict[str, Any]] = {}
+    reciprocal_rank_constant = 60
+
+    for rank, result in enumerate(semantic_results, start=1):
+        chunk_id = result["chunk_id"]
+        fused[chunk_id] = {
+            **result,
+            "semantic_score": result["similarity"],
+            "keyword_score": 0.0,
+            "hybrid_score": 1 / (reciprocal_rank_constant + rank),
+        }
+
+    for rank, result in enumerate(keyword_results, start=1):
+        chunk_id = result["chunk_id"]
+        reciprocal_score = 1 / (reciprocal_rank_constant + rank)
+        if chunk_id in fused:
+            fused[chunk_id]["keyword_score"] = result["keyword_score"]
+            fused[chunk_id]["hybrid_score"] += reciprocal_score
+        else:
+            fused[chunk_id] = {
+                **result,
+                "similarity": 0.0,
+                "semantic_score": 0.0,
+                "hybrid_score": reciprocal_score,
+            }
+
+    return sorted(
+        fused.values(),
+        key=lambda result: result["hybrid_score"],
+        reverse=True,
+    )[:top_k]

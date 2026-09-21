@@ -7,7 +7,10 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models import Document
 from app.chunk_models import DocumentChunk
-from app.services.search_service import search_similar_chunks
+from app.services.search_service import (
+    search_hybrid_chunks,
+    search_similar_chunks,
+)
 from app.services.document_processor import (
     extract_document_units,
 )
@@ -398,6 +401,53 @@ def search_documents(
 ):
     try:
         results = search_similar_chunks(
+            db=db,
+            query=query,
+            top_k=top_k,
+        )
+    except ValueError as error:
+        raise HTTPException(
+            status_code=400,
+            detail=str(error),
+        ) from error
+
+    try:
+        answer, sources = generate_grounded_answer(
+            question=query,
+            results=results,
+        )
+    except ValueError as error:
+        raise HTTPException(
+            status_code=502,
+            detail=str(error),
+        ) from error
+
+    return {
+        "query": query.strip(),
+        "count": len(results),
+        "answer": answer,
+        "sources": sources,
+        "results": results,
+    }
+
+
+@router.get("/hybrid-search")
+def hybrid_search_documents(
+    query: str = Query(
+        ...,
+        min_length=1,
+        description="Natural-language search query",
+    ),
+    top_k: int = Query(
+        5,
+        ge=1,
+        le=50,
+        description="Maximum number of fused matching child chunks",
+    ),
+    db: Session = Depends(get_db),
+):
+    try:
+        results = search_hybrid_chunks(
             db=db,
             query=query,
             top_k=top_k,
