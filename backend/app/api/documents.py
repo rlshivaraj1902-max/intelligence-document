@@ -9,6 +9,7 @@ from fastapi import (
     Query,
     UploadFile,
 )
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -40,11 +41,35 @@ from app.services.answer_service import (
     generate_grounded_answer,
 )
 
+from app.services.document_comparison_service import (
+    prepare_document_comparison,
+)
+
 
 router = APIRouter()
 
 UPLOAD_DIR = Path("uploads")
 UPLOAD_DIR.mkdir(exist_ok=True)
+
+
+class DocumentComparisonRequest(BaseModel):
+    question: str = Field(
+        ...,
+        min_length=1,
+        description="Question or comparison request",
+    )
+
+    document_ids: list[int] = Field(
+        ...,
+        min_length=1,
+        description="Database IDs of the documents to search",
+    )
+
+    top_k: int = Field(
+        default=10,
+        ge=1,
+        le=50,
+    )
 
 
 # =========================================================
@@ -606,6 +631,58 @@ def hybrid_search_documents(
 # IMPORTANT:
 # These routes must come BEFORE /{file_id}
 # =========================================================
+
+# =========================================================
+# MULTI-DOCUMENT Q&A / COMPARISON
+# =========================================================
+
+@router.post("/compare")
+def compare_documents(
+    request: DocumentComparisonRequest,
+    db: Session = Depends(get_db),
+):
+    try:
+        comparison = prepare_document_comparison(
+            db=db,
+            question=request.question,
+            document_ids=request.document_ids,
+            top_k=request.top_k,
+        )
+
+        if not comparison["results"]:
+            return comparison
+
+        answer, sources = generate_grounded_answer(
+            question=request.question,
+            results=comparison["results"],
+        )
+
+        return {
+            "query": request.question,
+            "document_ids": request.document_ids,
+            "count": len(comparison["results"]),
+            "answer": answer,
+            "documents": comparison["documents"],
+            "sources": sources,
+            "results": comparison["results"],
+            "context": comparison["context"],
+        }
+
+    except ValueError as error:
+        raise HTTPException(
+            status_code=400,
+            detail=str(error),
+        ) from error
+
+    except Exception as error:
+        raise HTTPException(
+            status_code=500,
+            detail=(
+                "Multi-document comparison failed: "
+                f"{str(error)}"
+            ),
+        ) from error
+
 
 @router.get("/{file_id}/chunks")
 def get_document_chunks(
