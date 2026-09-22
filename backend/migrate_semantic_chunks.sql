@@ -15,6 +15,9 @@ ALTER TABLE document_chunks
 ALTER TABLE document_chunks
     ADD COLUMN IF NOT EXISTS modality VARCHAR(30);
 
+ALTER TABLE document_chunks
+    ADD COLUMN IF NOT EXISTS table_data JSONB;
+
 CREATE INDEX IF NOT EXISTS document_chunks_chunk_text_fts_idx
 ON document_chunks
 USING GIN (to_tsvector('english', chunk_text));

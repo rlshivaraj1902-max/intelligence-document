@@ -5,6 +5,7 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     Integer,
+    JSON,
     String,
     Text,
 )
@@ -83,6 +84,11 @@ class DocumentChunk(Base):
         String(30),
         nullable=False,
         default="text",
+    )
+
+    table_data = Column(
+        JSON,
+        nullable=True,
     )
 
     page_number = Column(

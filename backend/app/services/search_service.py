@@ -26,6 +26,8 @@ def _chunk_result(
         "section_title": chunk.section_title,
         "page_number": chunk.page_number,
         "chunk_text": chunk.chunk_text,
+        "modality": chunk.modality,
+        "table_data": chunk.table_data,
     }
 
 

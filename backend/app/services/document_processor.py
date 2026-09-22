@@ -3,6 +3,7 @@ from typing import Any
 
 import pymupdf
 from docx import Document
+from PIL import Image
 from pptx import Presentation
 
 
@@ -14,6 +15,7 @@ def create_document_unit(
     unit_number: int,
     unit_type: str,
     text: str,
+    **metadata: Any,
 ) -> dict[str, Any]:
     """
     Create one normalized document unit.
@@ -25,16 +27,87 @@ def create_document_unit(
     - TXT logical content
     """
 
-    return {
+    unit = {
         "unit_number": unit_number,
         "unit_type": unit_type,
         "text": text.strip(),
     }
 
+    unit.update(metadata)
+    return unit
+
+
+def _create_table_unit(
+    page_number: int | None,
+    table_id: int,
+    rows: list[list[Any]],
+) -> dict[str, Any] | None:
+    """Normalize extracted cells into a searchable table unit."""
+
+    normalized_rows = [
+        ["" if cell is None else str(cell).strip() for cell in row]
+        for row in rows
+    ]
+    normalized_rows = [row for row in normalized_rows if any(row)]
+
+    if not normalized_rows:
+        return None
+
+    headers = normalized_rows[0]
+    data_rows = normalized_rows[1:]
+    column_count = max(len(row) for row in normalized_rows)
+
+    headers = headers + [""] * (column_count - len(headers))
+    data_rows = [
+        row + [""] * (column_count - len(row))
+        for row in data_rows
+    ]
+    columns = [
+        header or f"Column {index + 1}"
+        for index, header in enumerate(headers)
+    ]
+
+    table_data = {
+        "page_number": page_number,
+        "table_id": table_id,
+        "headers": headers,
+        "columns": columns,
+        "rows": data_rows,
+    }
+    table_lines = [
+        f"Table {table_id}",
+        " | ".join(columns),
+        *(" | ".join(row) for row in data_rows),
+    ]
+
+    return create_document_unit(
+        unit_number=page_number or 1,
+        unit_type="table",
+        text="\n".join(table_lines),
+        modality="table",
+        table_id=table_id,
+        page_number=page_number,
+        table_data=table_data,
+    )
+
 
 # =========================================================
 # PDF EXTRACTION
 # =========================================================
+
+def ocr_pdf_page(page: Any) -> str:
+    """Render a PDF page and return text recognized by Tesseract."""
+
+    import pytesseract
+
+    pixmap = page.get_pixmap(dpi=200, alpha=False)
+    image = Image.frombytes(
+        "RGB",
+        (pixmap.width, pixmap.height),
+        pixmap.samples,
+    )
+
+    return pytesseract.image_to_string(image).strip()
 
 def extract_pdf_units(
     file_path: Path,
@@ -57,15 +130,30 @@ def extract_pdf_units(
             page_text = page.get_text("text").strip()
 
             if not page_text:
+                page_text = ocr_pdf_page(page)
+
+            if page_text:
+                units.append(
+                    create_document_unit(
+                        unit_number=page_number,
+                        unit_type="page",
+                        text=page_text,
+                    )
+                )
+
+            table_finder = getattr(page, "find_tables", None)
+            if table_finder is None:
                 continue
 
-            units.append(
-                create_document_unit(
-                    unit_number=page_number,
-                    unit_type="page",
-                    text=page_text,
+            tables = table_finder().tables
+            for table_id, table in enumerate(tables, start=1):
+                table_unit = _create_table_unit(
+                    page_number=page_number,
+                    table_id=table_id,
+                    rows=table.extract(),
                 )
-            )
+                if table_unit is not None:
+                    units.append(table_unit)
 
     finally:
         document.close()
@@ -104,16 +192,27 @@ def extract_docx_units(
 
     document_text = "\n\n".join(paragraphs)
 
-    if not document_text:
-        return []
+    units: list[dict[str, Any]] = []
 
-    return [
-        create_document_unit(
-            unit_number=1,
-            unit_type="document",
-            text=document_text,
+    if document_text:
+        units.append(
+            create_document_unit(
+                unit_number=1,
+                unit_type="document",
+                text=document_text,
+            )
         )
-    ]
+
+    for table_id, table in enumerate(document.tables, start=1):
+        table_unit = _create_table_unit(
+            page_number=None,
+            table_id=table_id,
+            rows=[[cell.text for cell in row.cells] for row in table.rows],
+        )
+        if table_unit is not None:
+            units.append(table_unit)
+
+    return units
 
 
 # =========================================================
@@ -138,8 +237,25 @@ def extract_pptx_units(
         start=1,
     ):
         slide_texts: list[str] = []
+        table_units: list[dict[str, Any]] = []
+        table_id = 0
 
         for shape in slide.shapes:
+
+            if getattr(shape, "has_table", False):
+                table_id += 1
+                table = shape.table
+                table_unit = _create_table_unit(
+                    page_number=slide_number,
+                    table_id=table_id,
+                    rows=[
+                        [cell.text for cell in row.cells]
+                        for row in table.rows
+                    ],
+                )
+                if table_unit is not None:
+                    table_units.append(table_unit)
+                continue
 
             if not hasattr(shape, "text"):
                 continue
@@ -151,16 +267,16 @@ def extract_pptx_units(
 
         slide_text = "\n".join(slide_texts).strip()
 
-        if not slide_text:
-            continue
-
-        units.append(
-            create_document_unit(
-                unit_number=slide_number,
-                unit_type="slide",
-                text=slide_text,
+        if slide_text:
+            units.append(
+                create_document_unit(
+                    unit_number=slide_number,
+                    unit_type="slide",
+                    text=slide_text,
+                )
             )
-        )
+
+        units.extend(table_units)
 
     return units
 

@@ -303,6 +303,8 @@ def create_unit_hierarchical_chunks(
     text: str,
     unit_number: int,
     unit_type: str,
+    modality: str = "text",
+    table_data: dict[str, Any] | None = None,
     parent_chunk_size: int = PARENT_CHUNK_SIZE,
     parent_chunk_overlap: int = PARENT_CHUNK_OVERLAP,
     child_chunk_size: int = CHILD_CHUNK_SIZE,
@@ -369,7 +371,8 @@ def create_unit_hierarchical_chunks(
                         chunk_text=parent_text,
                     ),
                     "chunking_strategy": CHUNKING_STRATEGY,
-                    "modality": "text",
+                    "modality": modality,
+                    "table_data": table_data,
                 }
             )
 
@@ -404,7 +407,8 @@ def create_unit_hierarchical_chunks(
                             chunk_text=child_text,
                         ),
                         "chunking_strategy": CHUNKING_STRATEGY,
-                        "modality": "text",
+                        "modality": modality,
+                        "table_data": table_data,
                     }
                 )
 
@@ -447,6 +451,9 @@ def create_hierarchical_chunks_from_units(
             "unit_type"
         ]
 
+        modality = unit.get("modality", "text")
+        table_data = unit.get("table_data")
+
         unit_text = unit[
             "text"
         ]
@@ -455,6 +462,8 @@ def create_hierarchical_chunks_from_units(
             text=unit_text,
             unit_number=unit_number,
             unit_type=unit_type,
+            modality=modality,
+            table_data=table_data,
             parent_chunk_size=parent_chunk_size,
             parent_chunk_overlap=parent_chunk_overlap,
             child_chunk_size=child_chunk_size,

@@ -205,6 +205,7 @@ async def upload_document(
                 embedding_text=chunk["embedding_text"],
                 chunking_strategy=chunk["chunking_strategy"],
                 modality=chunk["modality"],
+                table_data=chunk.get("table_data"),
                 page_number=(
                     chunk["unit_number"]
                     if chunk["unit_type"]
@@ -266,6 +267,7 @@ async def upload_document(
                 embedding_text=chunk["embedding_text"],
                 chunking_strategy=chunk["chunking_strategy"],
                 modality=chunk["modality"],
+                table_data=chunk.get("table_data"),
                 page_number=(
                     chunk["unit_number"]
                     if chunk["unit_type"]
@@ -664,6 +666,7 @@ def get_document_chunks(
                     chunk.chunking_strategy
                 ),
                 "modality": chunk.modality,
+                "table_data": chunk.table_data,
                 "created_at": chunk.created_at,
             }
             for chunk in chunks
@@ -720,6 +723,7 @@ def get_document_chunk(
             "embedding_text": chunk.embedding_text,
             "chunking_strategy": chunk.chunking_strategy,
             "modality": chunk.modality,
+            "table_data": chunk.table_data,
             "created_at": chunk.created_at,
         },
     }
