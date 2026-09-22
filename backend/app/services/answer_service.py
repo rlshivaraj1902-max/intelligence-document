@@ -1,5 +1,8 @@
+import os
 from typing import Any
 
+from dotenv import load_dotenv
+from google import genai
 from google.genai import types
 from google.genai.errors import ServerError
 from sqlalchemy.orm import Session
@@ -7,11 +10,82 @@ from sqlalchemy.orm import Session
 from app.services.context_builder import build_retrieved_context
 from app.services.embedding_service import get_gemini_client
 
+load_dotenv()
+
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
+ANSWER_MODEL = os.getenv("GEMINI_ANSWER_MODEL", "gemini-2.5-flash")
+
+if GEMINI_API_KEY:
+    _chat_client = genai.Client(api_key=GEMINI_API_KEY)
+else:
+    _chat_client = None
+
 
 GEMINI_GENERATION_MODELS = (
     "gemini-3.6-flash",
     "gemini-3.6-flash-lite",
 )
+
+
+SYSTEM_INSTRUCTION = """
+You are a document question-answering assistant.
+
+Your job is to answer the user's question using ONLY the document context supplied to you.
+
+Rules:
+1. Use only information contained in the supplied context.
+2. Do not invent facts.
+3. Do not use outside knowledge.
+4. If the context does not contain enough information, clearly say that the uploaded documents do not contain enough information to answer the question.
+5. Give a clear and useful answer.
+6. Use the source numbers provided in the context when referring to evidence.
+7. Do not create or invent page numbers, document names, chunk IDs, or citations.
+8. If the question asks for an explanation, explain using the available document evidence.
+9. If the question asks for a comparison, compare only information supported by the supplied context.
+10. Keep the answer focused on the user's question.
+"""
+
+
+def generate_answer(
+    question: str,
+    context: str,
+) -> str:
+    if not question or not question.strip():
+        raise ValueError("Question cannot be empty.")
+
+    if not context or not context.strip():
+        return (
+            "The uploaded documents do not contain enough information to answer this question."
+        )
+
+    prompt = f"""
+{SYSTEM_INSTRUCTION}
+
+USER QUESTION:
+{question.strip()}
+
+DOCUMENT CONTEXT:
+{context}
+
+Now answer the user's question using only the document context above.
+"""
+
+    client = _chat_client or get_gemini_client()
+    response = client.models.generate_content(
+        model=ANSWER_MODEL,
+        contents=[
+            types.Content(
+                role="user",
+                parts=[types.Part.from_text(text=prompt)],
+            )
+        ],
+    )
+
+    answer = getattr(response, "text", None)
+    if not answer:
+        raise RuntimeError("Gemini returned an empty answer.")
+
+    return answer.strip()
 
 
 def _is_comparison_question(question: str) -> bool:
