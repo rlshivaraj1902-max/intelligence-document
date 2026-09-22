@@ -62,6 +62,39 @@ def test_pdf_uses_ocr_for_pages_without_text_and_preserves_page_number(tmp_path)
     assert ocr_page.call_count == 2
 
 
+def test_pdf_uses_ocr_service_when_native_text_is_too_short(tmp_path):
+    page = Mock()
+    page.get_text.return_value = "   "
+    document = Mock()
+    document.__iter__ = Mock(return_value=iter([page]))
+
+    with patch(
+        "app.services.document_processor.pymupdf.open",
+        return_value=document,
+    ), patch(
+        "app.services.document_processor.process_pdf_page",
+        return_value={
+            "unit_number": 1,
+            "unit_type": "page",
+            "text": "Recognized scanned text",
+            "extraction_method": "ocr",
+            "ocr_used": True,
+        },
+    ) as process_page:
+        units = extract_pdf_units(tmp_path / "scanned_ocr.pdf")
+
+    process_page.assert_called_once_with(page=page, page_number=1)
+    assert units == [
+        {
+            "unit_number": 1,
+            "unit_type": "page",
+            "text": "Recognized scanned text",
+            "extraction_method": "ocr",
+            "ocr_used": True,
+        }
+    ]
+
+
 def test_pdf_extracts_tables_as_structured_units(tmp_path):
     page = Mock()
     page.get_text.return_value = "Report text"

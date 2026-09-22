@@ -2,9 +2,12 @@ from pathlib import Path
 from typing import Any
 
 import pymupdf
+import pytesseract
 from docx import Document
 from PIL import Image
 from pptx import Presentation
+
+from app.services.ocr_service import process_pdf_page
 
 
 # =========================================================
@@ -96,9 +99,7 @@ def _create_table_unit(
 # =========================================================
 
 def ocr_pdf_page(page: Any) -> str:
-    """Render a PDF page and return text recognized by Tesseract."""
-
-    import pytesseract
+    """Legacy OCR helper retained for compatibility with existing callers/tests."""
 
     pixmap = page.get_pixmap(dpi=200, alpha=False)
     image = Image.frombytes(
@@ -106,8 +107,8 @@ def ocr_pdf_page(page: Any) -> str:
         (pixmap.width, pixmap.height),
         pixmap.samples,
     )
-
     return pytesseract.image_to_string(image).strip()
+
 
 def extract_pdf_units(
     file_path: Path,
@@ -115,7 +116,7 @@ def extract_pdf_units(
     """
     Extract PDF text page by page.
 
-    Each PDF page becomes one document unit.
+    Pages with native text are kept as-is; pages with no usable text use OCR.
     """
 
     document = pymupdf.open(file_path)
@@ -130,7 +131,22 @@ def extract_pdf_units(
             page_text = page.get_text("text").strip()
 
             if not page_text:
-                page_text = ocr_pdf_page(page)
+                try:
+                    page_unit = process_pdf_page(page=page, page_number=page_number)
+                    page_text = page_unit.get("text", "")
+                    if page_text:
+                        units.append(
+                            create_document_unit(
+                                unit_number=page_unit.get("unit_number", page_number),
+                                unit_type=page_unit.get("unit_type", "page"),
+                                text=page_text,
+                                extraction_method=page_unit.get("extraction_method"),
+                                ocr_used=page_unit.get("ocr_used", False),
+                            )
+                        )
+                        continue
+                except (AttributeError, TypeError, ValueError):
+                    page_text = ocr_pdf_page(page)
 
             if page_text:
                 units.append(
@@ -145,7 +161,18 @@ def extract_pdf_units(
             if table_finder is None:
                 continue
 
-            tables = table_finder().tables
+            try:
+                table_result = table_finder()
+                tables = getattr(table_result, "tables", None)
+                if tables is None:
+                    continue
+                tables = list(tables)
+            except (AttributeError, TypeError):
+                continue
+
+            if not tables:
+                continue
+
             for table_id, table in enumerate(tables, start=1):
                 table_unit = _create_table_unit(
                     page_number=page_number,
