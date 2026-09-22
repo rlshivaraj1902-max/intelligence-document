@@ -6,6 +6,10 @@ from sqlalchemy.orm import Session
 from app.chunk_models import DocumentChunk
 from app.models import Document
 from app.services.embedding_service import generate_embedding
+from app.services.reranking_service import rerank_chunks
+
+
+RERANK_CANDIDATE_MULTIPLIER = 4
 
 
 def _chunk_result(
@@ -152,8 +156,9 @@ def search_hybrid_chunks(
     if top_k <= 0:
         raise ValueError("top_k must be greater than zero.")
 
-    semantic_results = search_similar_chunks(db, query, top_k)
-    keyword_results = search_keyword_chunks(db, query, top_k)
+    candidate_k = top_k * RERANK_CANDIDATE_MULTIPLIER
+    semantic_results = search_similar_chunks(db, query, candidate_k)
+    keyword_results = search_keyword_chunks(db, query, candidate_k)
     fused: dict[int, dict[str, Any]] = {}
     reciprocal_rank_constant = 60
 
@@ -180,8 +185,13 @@ def search_hybrid_chunks(
                 "hybrid_score": reciprocal_score,
             }
 
-    return sorted(
+    fused_results = sorted(
         fused.values(),
         key=lambda result: result["hybrid_score"],
         reverse=True,
+    )
+
+    return rerank_chunks(
+        query=query.strip(),
+        results=fused_results,
     )[:top_k]
