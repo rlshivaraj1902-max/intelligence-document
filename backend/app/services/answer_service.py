@@ -2,6 +2,7 @@ from typing import Any
 
 from google.genai import types
 from google.genai.errors import ServerError
+from sqlalchemy.orm import Session
 
 from app.services.context_builder import build_retrieved_context
 from app.services.embedding_service import get_gemini_client
@@ -13,9 +14,25 @@ GEMINI_GENERATION_MODELS = (
 )
 
 
+def _is_comparison_question(question: str) -> bool:
+    comparison_terms = (
+        "compare",
+        "comparison",
+        "versus",
+        " vs ",
+        "difference",
+        "different",
+        "similarities",
+    )
+    normalised_question = f" {question.casefold().strip()} "
+    return any(term in normalised_question for term in comparison_terms)
+
+
 def generate_grounded_answer(
     question: str,
     results: list[dict[str, Any]],
+    db: Session | None = None,
+    comparison: bool | None = None,
 ) -> tuple[str, list[dict[str, Any]]]:
     """Generate an answer using only retrieved document context."""
 
@@ -25,12 +42,25 @@ def generate_grounded_answer(
             [],
         )
 
-    context, sources = build_retrieved_context(results)
+    context, sources = build_retrieved_context(results, db=db)
+    is_comparison = (
+        _is_comparison_question(question)
+        if comparison is None
+        else comparison
+    )
+    task_instruction = (
+        "Compare the documents explicitly. State each document's position "
+        "separately before explaining similarities or differences, and never "
+        "attribute a claim to a different document."
+        if is_comparison
+        else "Answer the question directly and keep every claim tied to its source document."
+    )
     prompt = "\n\n".join(
         [
             "You answer questions about a document collection.",
             "Use only the retrieved context below. If the context does not contain the answer, say that the documents do not provide enough information.",
-            "Write a concise, direct answer and cite supporting sources inline using [Source 1], [Source 2], and so on.",
+            task_instruction,
+            "Write a concise answer and cite supporting sources inline using [Source 1], [Source 2], and so on.",
             f"Question:\n{question.strip()}",
             f"Retrieved context:\n{context}",
         ]

@@ -20,11 +20,21 @@ export const getDocuments = async () => {
   return response.data;
 };
 
-export const searchDocuments = async (query: string, topK = 5) => {
+export const searchDocuments = async (
+  query: string,
+  topK = 5,
+  documentIds?: number[],
+  compare?: boolean,
+) => {
   const response = await api.get("/api/documents/search", {
     params: {
       query,
       top_k: topK,
+      document_ids: documentIds,
+      compare,
+    },
+    paramsSerializer: {
+      indexes: null,
     },
   });
 

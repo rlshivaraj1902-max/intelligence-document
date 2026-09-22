@@ -94,6 +94,8 @@ const Documents = () => {
 
   const [searchQuery, setSearchQuery] = useState("");
 
+  const [selectedDocumentIds, setSelectedDocumentIds] = useState<number[]>([]);
+
   const [searchResults, setSearchResults] = useState<SearchResult[]>([]);
 
   const [searchAnswer, setSearchAnswer] = useState("");
@@ -255,7 +257,11 @@ const Documents = () => {
       setSearchSubmitted(true);
       setError("");
 
-      const data = await searchDocuments(query);
+      const data = await searchDocuments(
+        query,
+        5,
+        selectedDocumentIds.length > 0 ? selectedDocumentIds : undefined,
+      );
 
       setSearchAnswer(data.answer || "");
       setSearchSources(data.sources || []);
@@ -269,6 +275,14 @@ const Documents = () => {
     } finally {
       setSearchLoading(false);
     }
+  };
+
+  const toggleDocumentForSearch = (documentId: number) => {
+    setSelectedDocumentIds((currentIds) =>
+      currentIds.includes(documentId)
+        ? currentIds.filter((id) => id !== documentId)
+        : [...currentIds, documentId],
+    );
   };
 
   const handleDelete = async (document: DocumentItem) => {
@@ -381,6 +395,12 @@ const Documents = () => {
               {searchLoading ? "Searching..." : "Search"}
             </button>
           </form>
+
+          <p className="mt-3 text-xs text-gray-600">
+            {selectedDocumentIds.length > 0
+              ? `Searching ${selectedDocumentIds.length} selected document${selectedDocumentIds.length === 1 ? "" : "s"}.`
+              : "Searching all uploaded documents."}
+          </p>
 
           {searchSubmitted && !searchLoading && (
             <div className="mt-5">
@@ -541,6 +561,14 @@ const Documents = () => {
                     }`}
                   >
                     <div className="flex items-start gap-3">
+                      <input
+                        type="checkbox"
+                        checked={selectedDocumentIds.includes(document.id)}
+                        onChange={() => toggleDocumentForSearch(document.id)}
+                        aria-label={`Include ${document.filename} in search`}
+                        className="mt-1 h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                      />
+
                       <button
                         type="button"
                         onClick={() => loadDocument(document.file_id)}

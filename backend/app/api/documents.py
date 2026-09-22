@@ -411,6 +411,14 @@ def search_documents(
         le=50,
         description="Number of final reranked chunks",
     ),
+    document_ids: list[int] | None = Query(
+        None,
+        description="Optional document IDs to search",
+    ),
+    compare: bool | None = Query(
+        None,
+        description="Force comparison-oriented answer generation",
+    ),
     db: Session = Depends(get_db),
 ):
     try:
@@ -430,6 +438,7 @@ def search_documents(
             db=db,
             query=query,
             top_k=candidate_k,
+            document_ids=document_ids,
         )
 
         # =================================================
@@ -468,6 +477,8 @@ def search_documents(
         answer, sources = generate_grounded_answer(
             question=query,
             results=results,
+            db=db,
+            comparison=compare,
         )
 
     except ValueError as error:
@@ -503,6 +514,14 @@ def hybrid_search_documents(
         le=50,
         description="Number of final reranked chunks",
     ),
+    document_ids: list[int] | None = Query(
+        None,
+        description="Optional document IDs to search",
+    ),
+    compare: bool | None = Query(
+        None,
+        description="Force comparison-oriented answer generation",
+    ),
     db: Session = Depends(get_db),
 ):
     try:
@@ -521,6 +540,7 @@ def hybrid_search_documents(
             db=db,
             query=query,
             top_k=candidate_k,
+            document_ids=document_ids,
         )
 
         # =================================================
@@ -559,6 +579,8 @@ def hybrid_search_documents(
         answer, sources = generate_grounded_answer(
             question=query,
             results=results,
+            db=db,
+            comparison=compare,
         )
 
     except ValueError as error:

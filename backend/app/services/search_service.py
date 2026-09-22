@@ -1,4 +1,4 @@
-from typing import Any
+from typing import Any, Sequence
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -33,6 +33,7 @@ def search_similar_chunks(
     db: Session,
     query: str,
     top_k: int = 5,
+    document_ids: Sequence[int] | None = None,
 ) -> list[dict[str, Any]]:
     """
     Perform semantic similarity search using pgvector.
@@ -52,6 +53,9 @@ def search_similar_chunks(
         raise ValueError(
             "top_k must be greater than zero."
         )
+
+    if document_ids is not None and not document_ids:
+        raise ValueError("document_ids cannot be empty.")
 
     query_embedding = generate_embedding(
         query.strip()
@@ -75,6 +79,11 @@ def search_similar_chunks(
         )
         .where(
             DocumentChunk.chunk_level == "child"
+        )
+        .where(
+            DocumentChunk.document_id.in_(document_ids)
+            if document_ids is not None
+            else True
         )
         .order_by(distance)
         .limit(top_k)
@@ -103,6 +112,7 @@ def search_keyword_chunks(
     db: Session,
     query: str,
     top_k: int = 5,
+    document_ids: Sequence[int] | None = None,
 ) -> list[dict[str, Any]]:
     """Search child chunks using PostgreSQL full-text search."""
 
@@ -111,6 +121,9 @@ def search_keyword_chunks(
 
     if top_k <= 0:
         raise ValueError("top_k must be greater than zero.")
+
+    if document_ids is not None and not document_ids:
+        raise ValueError("document_ids cannot be empty.")
 
     search_vector = func.to_tsvector(
         "english",
@@ -127,6 +140,11 @@ def search_keyword_chunks(
         .join(Document, Document.id == DocumentChunk.document_id)
         .where(DocumentChunk.chunk_level == "child")
         .where(search_vector.op("@@")(search_query))
+        .where(
+            DocumentChunk.document_id.in_(document_ids)
+            if document_ids is not None
+            else True
+        )
         .order_by(rank.desc(), DocumentChunk.id)
         .limit(top_k)
     )
@@ -146,6 +164,7 @@ def search_hybrid_chunks(
     db: Session,
     query: str,
     top_k: int = 5,
+    document_ids: Sequence[int] | None = None,
 ) -> list[dict[str, Any]]:
     """Fuse semantic and PostgreSQL keyword results with reciprocal rank."""
 
@@ -155,9 +174,22 @@ def search_hybrid_chunks(
     if top_k <= 0:
         raise ValueError("top_k must be greater than zero.")
 
+    if document_ids is not None and not document_ids:
+        raise ValueError("document_ids cannot be empty.")
+
     candidate_k = top_k * RERANK_CANDIDATE_MULTIPLIER
-    semantic_results = search_similar_chunks(db, query, candidate_k)
-    keyword_results = search_keyword_chunks(db, query, candidate_k)
+    semantic_results = search_similar_chunks(
+        db,
+        query,
+        candidate_k,
+        document_ids=document_ids,
+    )
+    keyword_results = search_keyword_chunks(
+        db,
+        query,
+        candidate_k,
+        document_ids=document_ids,
+    )
     fused: dict[int, dict[str, Any]] = {}
     reciprocal_rank_constant = 60
 
