@@ -20,6 +20,18 @@ def rerank_chunks(
     """
     Rerank retrieved document chunks using
     a cross-encoder reranker.
+
+    Parameters
+    ----------
+    query:
+        User's search question.
+
+    chunks:
+        Candidate chunks returned by semantic
+        or hybrid search.
+
+    top_k:
+        Number of final chunks to return.
     """
 
     if not query or not query.strip():
@@ -44,7 +56,7 @@ def rerank_chunks(
         for chunk in chunks
     ]
 
-    # Calculate relevance scores.
+    # Calculate cross-encoder relevance scores.
     scores = reranker.predict(
         pairs
     )
@@ -65,7 +77,7 @@ def rerank_chunks(
             result
         )
 
-    # Highest score first.
+    # Highest relevance score first.
     reranked_chunks.sort(
         key=lambda item: item["reranker_score"],
         reverse=True,

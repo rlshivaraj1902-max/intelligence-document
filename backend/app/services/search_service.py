@@ -6,7 +6,6 @@ from sqlalchemy.orm import Session
 from app.chunk_models import DocumentChunk
 from app.models import Document
 from app.services.embedding_service import generate_embedding
-from app.services.reranking_service import rerank_chunks
 
 
 RERANK_CANDIDATE_MULTIPLIER = 4
@@ -191,7 +190,4 @@ def search_hybrid_chunks(
         reverse=True,
     )
 
-    return rerank_chunks(
-        query=query.strip(),
-        results=fused_results,
-    )[:top_k]
+    return fused_results[:top_k]

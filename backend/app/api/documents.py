@@ -1,26 +1,44 @@
 from pathlib import Path
 from uuid import uuid4
 
-from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
+from fastapi import (
+    APIRouter,
+    Depends,
+    File,
+    HTTPException,
+    Query,
+    UploadFile,
+)
 from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models import Document
 from app.chunk_models import DocumentChunk
+
 from app.services.search_service import (
     search_hybrid_chunks,
     search_similar_chunks,
 )
+
+from app.services.reranking_service import (
+    rerank_chunks,
+)
+
 from app.services.document_processor import (
     extract_document_units,
 )
+
 from app.services.chunking_service import (
     create_hierarchical_chunks_from_units,
 )
+
 from app.services.embedding_service import (
     embed_missing_chunks,
 )
-from app.services.answer_service import generate_grounded_answer
+
+from app.services.answer_service import (
+    generate_grounded_answer,
+)
 
 
 router = APIRouter()
@@ -136,11 +154,10 @@ async def upload_document(
 
         db.add(document)
 
-        # We need the database ID before creating
-        # document_chunks.
         db.flush()
 
         document.file_id = f"FD{document.id:06d}"
+
         db.flush()
 
         # =================================================
@@ -198,8 +215,6 @@ async def upload_document(
 
             db.add(document_chunk)
 
-            # Flush so PostgreSQL generates the
-            # real primary key immediately.
             db.flush()
 
             parent_chunk_id_map[
@@ -279,6 +294,7 @@ async def upload_document(
             if embedding_result["remaining"] == 0
             else "embedding_failed"
         )
+
         db.commit()
 
         db.refresh(document)
@@ -379,9 +395,7 @@ def get_documents(
 
 
 # =========================================================
-# GET DOCUMENT CHUNKS
-# IMPORTANT:
-# This route must come BEFORE /{file_id}
+# SEMANTIC SEARCH + RERANKING
 # =========================================================
 
 @router.get("/search")
@@ -395,28 +409,69 @@ def search_documents(
         5,
         ge=1,
         le=50,
-        description="Maximum number of matching child chunks",
+        description="Number of final reranked chunks",
     ),
     db: Session = Depends(get_db),
 ):
     try:
-        results = search_similar_chunks(
+
+        # Retrieve more candidates than the final
+        # number we want.
+        candidate_k = min(
+            max(top_k * 4, 20),
+            50,
+        )
+
+        # =================================================
+        # 1. SEMANTIC RETRIEVAL
+        # =================================================
+
+        retrieved_results = search_similar_chunks(
             db=db,
             query=query,
+            top_k=candidate_k,
+        )
+
+        # =================================================
+        # 2. CROSS-ENCODER RERANKING
+        # =================================================
+
+        results = rerank_chunks(
+            query=query,
+            chunks=retrieved_results,
             top_k=top_k,
         )
+
     except ValueError as error:
+
         raise HTTPException(
             status_code=400,
             detail=str(error),
         ) from error
 
+    except Exception as error:
+
+        raise HTTPException(
+            status_code=500,
+            detail=(
+                "Search and reranking failed: "
+                f"{str(error)}"
+            ),
+        ) from error
+
+    # =====================================================
+    # 3. GROUNDED ANSWER GENERATION
+    # =====================================================
+
     try:
+
         answer, sources = generate_grounded_answer(
             question=query,
             results=results,
         )
+
     except ValueError as error:
+
         raise HTTPException(
             status_code=502,
             detail=str(error),
@@ -430,6 +485,10 @@ def search_documents(
         "results": results,
     }
 
+
+# =========================================================
+# HYBRID SEARCH + RERANKING
+# =========================================================
 
 @router.get("/hybrid-search")
 def hybrid_search_documents(
@@ -442,28 +501,68 @@ def hybrid_search_documents(
         5,
         ge=1,
         le=50,
-        description="Maximum number of fused matching child chunks",
+        description="Number of final reranked chunks",
     ),
     db: Session = Depends(get_db),
 ):
     try:
-        results = search_hybrid_chunks(
+
+        # Retrieve a larger candidate set first.
+        candidate_k = min(
+            max(top_k * 4, 20),
+            50,
+        )
+
+        # =================================================
+        # 1. HYBRID RETRIEVAL
+        # =================================================
+
+        retrieved_results = search_hybrid_chunks(
             db=db,
             query=query,
+            top_k=candidate_k,
+        )
+
+        # =================================================
+        # 2. CROSS-ENCODER RERANKING
+        # =================================================
+
+        results = rerank_chunks(
+            query=query,
+            chunks=retrieved_results,
             top_k=top_k,
         )
+
     except ValueError as error:
+
         raise HTTPException(
             status_code=400,
             detail=str(error),
         ) from error
 
+    except Exception as error:
+
+        raise HTTPException(
+            status_code=500,
+            detail=(
+                "Hybrid search and reranking failed: "
+                f"{str(error)}"
+            ),
+        ) from error
+
+    # =====================================================
+    # 3. GROUNDED ANSWER GENERATION
+    # =====================================================
+
     try:
+
         answer, sources = generate_grounded_answer(
             question=query,
             results=results,
         )
+
     except ValueError as error:
+
         raise HTTPException(
             status_code=502,
             detail=str(error),
@@ -476,6 +575,13 @@ def hybrid_search_documents(
         "sources": sources,
         "results": results,
     }
+
+
+# =========================================================
+# GET DOCUMENT CHUNKS
+# IMPORTANT:
+# These routes must come BEFORE /{file_id}
+# =========================================================
 
 @router.get("/{file_id}/chunks")
 def get_document_chunks(
@@ -541,7 +647,6 @@ def get_document_chunks(
             for chunk in chunks
         ],
     }
-
 
 
 @router.get("/{file_id}/chunks/{chunk_id}")
@@ -632,10 +737,14 @@ def delete_document_chunk(
         )
 
     try:
+
         db.delete(chunk)
         db.commit()
+
     except Exception as error:
+
         db.rollback()
+
         raise HTTPException(
             status_code=500,
             detail=f"Chunk deletion failed: {str(error)}",
@@ -665,23 +774,32 @@ def delete_document(
             detail="Document not found",
         )
 
-    stored_file_path = Path(document.file_path)
+    stored_file_path = Path(
+        document.file_path
+    )
 
     try:
+
         if stored_file_path.exists():
             stored_file_path.unlink()
 
         db.delete(document)
         db.commit()
+
     except Exception as error:
+
         db.rollback()
+
         raise HTTPException(
             status_code=500,
             detail=f"Document deletion failed: {str(error)}",
         )
 
     return {
-        "message": "Document and its chunks deleted successfully",
+        "message": (
+            "Document and its chunks "
+            "deleted successfully"
+        ),
         "file_id": file_id,
     }
 

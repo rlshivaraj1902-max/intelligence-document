@@ -1,6 +1,4 @@
-from app.services.reranking_service import (
-    rerank_chunks,
-)
+from app.services.reranking_service import rerank_chunks
 
 
 def main():
@@ -58,16 +56,14 @@ def main():
         start=1,
     ):
         print()
-        print(f"Rank       : {rank}")
+        print(f"Rank     : {rank}")
+        print(f"Chunk ID : {result['chunk_id']}")
         print(
-            f"Chunk ID   : {result['chunk_id']}"
-        )
-        print(
-            f"Score      : "
+            f"Score    : "
             f"{result['reranker_score']:.4f}"
         )
         print(
-            f"Text       : "
+            f"Text     : "
             f"{result['chunk_text']}"
         )
 
