@@ -5,108 +5,232 @@ import pdfplumber
 
 
 def clean_cell(value: Any) -> str:
-    """Convert a table cell into clean text."""
+    """
+    Convert a table cell into clean text.
+    """
 
     if value is None:
         return ""
 
-    return str(value).strip()
+    text = str(value)
+
+    text = text.replace("\r\n", "\n")
+    text = text.replace("\r", "\n")
+
+    text = " ".join(
+        text.split()
+    )
+
+    return text.strip()
 
 
 def normalize_table(
-    raw_table: list[list[Any]],
+    table: list[list[Any]],
 ) -> dict[str, Any] | None:
-    """Convert a raw PDF table into headers and normalized rows."""
+    """
+    Normalize one extracted PDF table.
 
-    if not raw_table:
+    First row is treated as the header.
+    Remaining rows become table rows.
+    """
+
+    if not table:
         return None
 
     cleaned_rows: list[list[str]] = []
 
-    for row in raw_table:
+    for row in table:
+
         if not row:
             continue
 
-        cleaned_row = [clean_cell(cell) for cell in row]
+        cleaned_row = [
+            clean_cell(cell)
+            for cell in row
+        ]
 
-        if not any(cleaned_row):
-            continue
-
-        cleaned_rows.append(cleaned_row)
+        if any(cleaned_row):
+            cleaned_rows.append(
+                cleaned_row
+            )
 
     if not cleaned_rows:
         return None
 
     headers = cleaned_rows[0]
-    data_rows = cleaned_rows[1:]
-    normalized_rows: list[list[str]] = []
 
-    for row in data_rows:
-        if len(row) < len(headers):
-            row = row + ["" for _ in range(len(headers) - len(row))]
-        elif len(row) > len(headers):
-            row = row[:len(headers)]
+    column_count = max(
+        len(row)
+        for row in cleaned_rows
+    )
 
-        normalized_rows.append(row)
+    while len(headers) < column_count:
+        headers.append(
+            f"Column {len(headers) + 1}"
+        )
+
+    headers = [
+        header
+        if header
+        else f"Column {index + 1}"
+        for index, header in enumerate(headers)
+    ]
+
+    rows: list[list[str]] = []
+
+    for row in cleaned_rows[1:]:
+
+        normalized_row = list(row)
+
+        while len(normalized_row) < column_count:
+            normalized_row.append("")
+
+        normalized_row = normalized_row[
+            :column_count
+        ]
+
+        rows.append(
+            normalized_row
+        )
 
     return {
         "headers": headers,
-        "rows": normalized_rows,
-        "column_count": len(headers),
-        "row_count": len(normalized_rows),
+        "rows": rows,
+        "row_count": len(rows),
+        "column_count": column_count,
     }
 
 
-def table_to_text(table: dict[str, Any]) -> str:
-    """Convert a structured table into retrieval-friendly text."""
+def table_to_text(
+    table_data: dict[str, Any],
+) -> str:
+    """
+    Convert structured table data into
+    retrieval-friendly text.
+    """
 
-    headers = table["headers"]
-    rows = table["rows"]
-    lines = ["TABLE", "Columns: " + " | ".join(headers)]
+    headers = table_data.get(
+        "headers",
+        [],
+    )
 
-    for row_number, row in enumerate(rows, start=1):
-        values = [
-            f"{header}: {value}"
-            for header, value in zip(headers, row)
-        ]
-        lines.append(f"Row {row_number}: " + " | ".join(values))
+    rows = table_data.get(
+        "rows",
+        [],
+    )
 
-    return "\n".join(lines)
+    lines: list[str] = []
+
+    lines.append("TABLE")
+
+    if headers:
+        lines.append(
+            "Columns: "
+            + " | ".join(headers)
+        )
+
+    for row_index, row in enumerate(
+        rows,
+        start=1,
+    ):
+
+        values: list[str] = []
+
+        for column_index, value in enumerate(
+            row
+        ):
+
+            if column_index < len(headers):
+                column_name = headers[
+                    column_index
+                ]
+            else:
+                column_name = (
+                    f"Column {column_index + 1}"
+                )
+
+            values.append(
+                f"{column_name}: {value}"
+            )
+
+        lines.append(
+            f"Row {row_index}: "
+            + " | ".join(values)
+        )
+
+    return "\n".join(
+        lines
+    ).strip()
 
 
-def extract_pdf_tables(file_path: Path) -> list[dict[str, Any]]:
-    """Extract structured tables from every page of a PDF."""
+def extract_pdf_tables(
+    file_path: Path,
+) -> list[dict[str, Any]]:
+    """
+    Extract all tables from a PDF.
 
-    if not file_path.exists():
-        raise FileNotFoundError(f"PDF file not found: {file_path}")
+    Each table retains:
+    - page number
+    - table number
+    - headers
+    - rows
+    - row count
+    - column count
+    - retrieval-friendly text
+    """
 
-    if file_path.suffix.lower() != ".pdf":
-        raise ValueError("Table extraction currently supports PDF files only.")
+    extracted_tables: list[
+        dict[str, Any]
+    ] = []
 
-    extracted_tables: list[dict[str, Any]] = []
+    with pdfplumber.open(
+        file_path
+    ) as pdf:
 
-    with pdfplumber.open(file_path) as pdf:
-        for page_number, page in enumerate(pdf.pages, start=1):
-            raw_tables = page.extract_tables()
+        for page_number, page in enumerate(
+            pdf.pages,
+            start=1,
+        ):
 
-            if not raw_tables:
-                continue
+            try:
+                tables = page.extract_tables()
 
-            for table_number, raw_table in enumerate(raw_tables, start=1):
-                normalized_table = normalize_table(raw_table)
+            except Exception:
+                tables = []
 
-                if normalized_table is None:
+            for table_number, table in enumerate(
+                tables,
+                start=1,
+            ):
+
+                normalized = normalize_table(
+                    table
+                )
+
+                if normalized is None:
                     continue
+
+                table_text = table_to_text(
+                    normalized
+                )
 
                 extracted_tables.append(
                     {
                         "page_number": page_number,
                         "table_number": table_number,
-                        "headers": normalized_table["headers"],
-                        "rows": normalized_table["rows"],
-                        "row_count": normalized_table["row_count"],
-                        "column_count": normalized_table["column_count"],
-                        "text": table_to_text(normalized_table),
+                        "headers": normalized[
+                            "headers"
+                        ],
+                        "rows": normalized[
+                            "rows"
+                        ],
+                        "row_count": normalized[
+                            "row_count"
+                        ],
+                        "column_count": normalized[
+                            "column_count"
+                        ],
+                        "text": table_text,
                         "modality": "table",
                     }
                 )
@@ -114,10 +238,21 @@ def extract_pdf_tables(file_path: Path) -> list[dict[str, Any]]:
     return extracted_tables
 
 
-def extract_tables_for_document(file_path: Path) -> list[dict[str, Any]]:
-    """Extract tables from supported document formats."""
+def extract_tables_for_document(
+    file_path: Path,
+) -> list[dict[str, Any]]:
+    """
+    Public helper used by the document pipeline.
+    """
 
-    if file_path.suffix.lower() == ".pdf":
-        return extract_pdf_tables(file_path)
+    if not file_path.exists():
+        raise FileNotFoundError(
+            f"File not found: {file_path}"
+        )
 
-    return []
+    if file_path.suffix.lower() != ".pdf":
+        return []
+
+    return extract_pdf_tables(
+        file_path
+    )
