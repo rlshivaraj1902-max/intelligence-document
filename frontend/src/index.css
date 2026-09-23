@@ -97,6 +97,9 @@ a {
   cursor: pointer;
 }
 .user-chip {
+  position: relative;
+  border: 0;
+  background: none;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -104,6 +107,7 @@ a {
   padding-left: 22px;
   font-size: 12px;
   font-weight: 800;
+  cursor: pointer;
 }
 .user-chip > span {
   display: grid;
@@ -118,6 +122,97 @@ a {
   color: var(--muted);
   font-size: 10px;
   font-weight: 600;
+}
+.account-menu {
+  position: relative;
+}
+.account-chevron {
+  margin-left: 2px;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1;
+}
+.account-popover {
+  position: absolute;
+  top: calc(100% + 14px);
+  right: 0;
+  width: 280px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #fffaf3;
+  box-shadow: 0 18px 45px rgba(45, 39, 30, 0.16);
+  animation: account-pop-in 0.18s ease both;
+}
+.account-popover-heading {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+}
+.account-avatar-large {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  color: #fff;
+  background: var(--coral);
+  font-weight: 800;
+}
+.account-popover-heading strong,
+.account-popover-heading small {
+  display: block;
+}
+.account-popover-heading strong {
+  font-size: 12px;
+}
+.account-popover-heading small {
+  max-width: 190px;
+  margin-top: 4px;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.account-status {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 13px 0;
+  color: #6c6862;
+  font-size: 11px;
+}
+.account-action,
+.account-logout {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 10px 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  color: var(--ink);
+  background: transparent;
+  font-size: 12px;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+.account-action span {
+  color: var(--muted);
+  font-size: 18px;
+}
+.account-logout {
+  justify-content: flex-start;
+  margin-top: 4px;
+  color: #c94d40;
+}
+@keyframes account-pop-in {
+  from { opacity: 0; transform: translateY(-5px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 .sidebar {
   width: 248px;

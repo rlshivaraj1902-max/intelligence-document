@@ -6,7 +6,7 @@ from app.api.auth import router as auth_router
 from app.api.documents import router as documents_router
 from app.api.export import router as export_router
 
-from app import chunk_models, conversation_models, models, user_models
+from app import chunk_models, conversation_models, models, otp_models, user_models
 from app.database import Base, engine
 
 
