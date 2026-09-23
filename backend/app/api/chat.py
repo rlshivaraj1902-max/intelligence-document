@@ -5,6 +5,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.database import get_db
+from app.auth import get_current_user
 from app.models import Document
 from app.services.answer_service import generate_answer, translate_for_speech
 from app.services.context_builder_service import build_context
@@ -19,7 +20,7 @@ from app.services.query_reformulation_service import reformulate_query
 from app.services.reranking_service import rerank_chunks
 from app.services.search_service import search_hybrid_chunks
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(get_current_user)])
 
 
 class ChatRequest(BaseModel):

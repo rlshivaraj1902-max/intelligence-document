@@ -1,7 +1,7 @@
 import os
 
 from dotenv import load_dotenv
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, text
 from sqlalchemy.orm import declarative_base, sessionmaker
 
 
@@ -33,6 +33,13 @@ SessionLocal = sessionmaker(
 
 # Base class for database models
 Base = declarative_base()
+
+
+def ensure_auth_schema() -> None:
+    with engine.begin() as connection:
+        connection.execute(
+            text("ALTER TABLE users ADD COLUMN IF NOT EXISTS role VARCHAR(30) NOT NULL DEFAULT 'user'")
+        )
 
 def get_db():
     db = SessionLocal()
