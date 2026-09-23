@@ -13,7 +13,9 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.database import get_db
+from app.auth import get_current_user, get_owned_document
 from app.models import Document
+from app.user_models import User
 from app.chunk_models import DocumentChunk
 
 from app.services.search_service import (
@@ -85,6 +87,7 @@ class DocumentComparisonRequest(BaseModel):
 async def upload_document(
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
 ):
     if not file.filename:
         raise HTTPException(
@@ -172,6 +175,7 @@ async def upload_document(
         # =================================================
 
         document = Document(
+            user_id=user.id,
             file_id=f"pending-{storage_id}",
             filename=file.filename,
             saved_filename=saved_filename,
@@ -396,9 +400,11 @@ async def upload_document(
 @router.get("/")
 def get_documents(
     db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
 ):
     documents = (
         db.query(Document)
+        .filter(Document.user_id == user.id)
         .order_by(
             Document.created_at.desc()
         )
@@ -452,6 +458,7 @@ def search_documents(
         description="Force comparison-oriented answer generation",
     ),
     db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
 ):
     try:
 
@@ -471,6 +478,7 @@ def search_documents(
             query=query,
             top_k=candidate_k,
             document_ids=document_ids,
+            user_id=user.id,
         )
 
         # =================================================
@@ -555,6 +563,7 @@ def hybrid_search_documents(
         description="Force comparison-oriented answer generation",
     ),
     db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
 ):
     try:
 
@@ -573,6 +582,7 @@ def hybrid_search_documents(
             query=query,
             top_k=candidate_k,
             document_ids=document_ids,
+            user_id=user.id,
         )
 
         # =================================================
@@ -642,12 +652,9 @@ def document_insights(
     file_id: str,
     request: InsightRequest,
     db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
 ):
-    document = (
-        db.query(Document)
-        .filter(Document.file_id == file_id)
-        .first()
-    )
+    document = get_owned_document(db, file_id, user)
     if document is None:
         raise HTTPException(status_code=404, detail="Document not found")
 
@@ -674,7 +681,17 @@ def document_insights(
 def compare_documents(
     request: DocumentComparisonRequest,
     db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
 ):
+    owned_document_ids = set(
+        db.query(Document.id)
+        .filter(Document.id.in_(request.document_ids), Document.user_id == user.id)
+        .all()
+    )
+    owned_document_ids = {document_id for (document_id,) in owned_document_ids}
+    if set(request.document_ids) != owned_document_ids:
+        raise HTTPException(status_code=404, detail="One or more documents were not found.")
+
     try:
         comparison = prepare_document_comparison(
             db=db,
@@ -722,14 +739,9 @@ def compare_documents(
 def get_document_chunks(
     file_id: str,
     db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
 ):
-    document = (
-        db.query(Document)
-        .filter(
-            Document.file_id == file_id
-        )
-        .first()
-    )
+    document = get_owned_document(db, file_id, user)
 
     if document is None:
         raise HTTPException(
@@ -790,12 +802,9 @@ def get_document_chunk(
     file_id: str,
     chunk_id: int,
     db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
 ):
-    document = (
-        db.query(Document)
-        .filter(Document.file_id == file_id)
-        .first()
-    )
+    document = get_owned_document(db, file_id, user)
 
     if document is None:
         raise HTTPException(
@@ -845,12 +854,9 @@ def delete_document_chunk(
     file_id: str,
     chunk_id: int,
     db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
 ):
-    document = (
-        db.query(Document)
-        .filter(Document.file_id == file_id)
-        .first()
-    )
+    document = get_owned_document(db, file_id, user)
 
     if document is None:
         raise HTTPException(
@@ -898,12 +904,9 @@ def delete_document_chunk(
 def delete_document(
     file_id: str,
     db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
 ):
-    document = (
-        db.query(Document)
-        .filter(Document.file_id == file_id)
-        .first()
-    )
+    document = get_owned_document(db, file_id, user)
 
     if document is None:
         raise HTTPException(
@@ -949,14 +952,9 @@ def delete_document(
 def get_document(
     file_id: str,
     db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
 ):
-    document = (
-        db.query(Document)
-        .filter(
-            Document.file_id == file_id
-        )
-        .first()
-    )
+    document = get_owned_document(db, file_id, user)
 
     if document is None:
         raise HTTPException(

@@ -11,10 +11,12 @@ from app.conversation_models import Conversation, ConversationMessage
 
 def create_conversation(
     db: Session,
+    user_id: int,
     title: str | None = None,
 ) -> Conversation:
     conversation = Conversation(
         conversation_id=str(uuid.uuid4()),
+        user_id=user_id,
         title=title,
     )
     db.add(conversation)
@@ -26,9 +28,11 @@ def create_conversation(
 def get_conversation(
     db: Session,
     conversation_id: str,
+    user_id: int,
 ) -> Conversation | None:
     statement = select(Conversation).where(
-        Conversation.conversation_id == conversation_id
+        Conversation.conversation_id == conversation_id,
+        Conversation.user_id == user_id,
     )
     return db.execute(statement).scalar_one_or_none()
 

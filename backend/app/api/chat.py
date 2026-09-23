@@ -5,6 +5,9 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.database import get_db
+from app.auth import get_current_user
+from app.models import Document
+from app.user_models import User
 from app.services.answer_service import generate_answer, translate_for_speech
 from app.services.context_builder_service import build_context
 from app.services.conversation_service import (
@@ -46,7 +49,10 @@ class SpeechTranslationResponse(BaseModel):
 
 
 @router.post("/translate", response_model=SpeechTranslationResponse)
-def translate_speech(request: SpeechTranslationRequest):
+def translate_speech(
+    request: SpeechTranslationRequest,
+    user: User = Depends(get_current_user),
+):
     try:
         translated = translate_for_speech(request.text, request.target_language)
         return SpeechTranslationResponse(
@@ -64,6 +70,7 @@ def translate_speech(request: SpeechTranslationRequest):
 def chat(
     request: ChatRequest,
     db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
 ):
     question = request.question.strip()
 
@@ -75,11 +82,11 @@ def chat(
 
     try:
         if request.conversation_id:
-            conversation = get_conversation(db, request.conversation_id)
+            conversation = get_conversation(db, request.conversation_id, user.id)
             if conversation is None:
                 raise HTTPException(status_code=404, detail="Conversation not found.")
         else:
-            conversation = create_conversation(db, title=question[:100])
+            conversation = create_conversation(db, user_id=user.id, title=question[:100])
 
         history = build_conversation_history(
             get_recent_messages(db, conversation, limit=10)
@@ -94,6 +101,7 @@ def chat(
             db=db,
             query=retrieval_query,
             top_k=request.top_k,
+            user_id=user.id,
         )
 
         if not retrieved_chunks:

@@ -82,7 +82,8 @@ function Chat() {
   const speechRunRef = useRef(0);
 
   useEffect(() => {
-    const loadVoices = () => setVoices(window.speechSynthesis?.getVoices() || []);
+    const loadVoices = () =>
+      setVoices(window.speechSynthesis?.getVoices() || []);
     loadVoices();
     window.speechSynthesis?.addEventListener("voiceschanged", loadVoices);
     return () => {
@@ -136,7 +137,9 @@ function Chat() {
     }
 
     if (speechRun !== speechRunRef.current) return;
-    const chunks = speechText.match(/[^.!?\n]+[.!?]?(?:\s+|$)/g) || [speechText];
+    const chunks = speechText.match(/[^.!?\n]+[.!?]?(?:\s+|$)/g) || [
+      speechText,
+    ];
     const selectedVoice = voices.find(
       (voice) => voice.name === selectedVoiceName,
     );
@@ -208,7 +211,8 @@ function Chat() {
       setIsListening(false);
       const recognitionError = (event as SpeechRecognitionErrorEvent).error;
       setError(
-        recognitionError === "not-allowed" || recognitionError === "service-not-allowed"
+        recognitionError === "not-allowed" ||
+          recognitionError === "service-not-allowed"
           ? "Microphone permission was denied. Allow microphone access and try again."
           : "We could not hear that. Please try the microphone again.",
       );
@@ -319,8 +323,8 @@ function Chat() {
           <div className="min-h-90 space-y-6 p-5 sm:p-8">
             {messages.length === 0 ? (
               <div className="flex min-h-75 flex-col items-center justify-center text-center">
-                  <div className="chat-empty-icon flex h-14 w-14 items-center justify-center rounded-2xl bg-indigo-50 text-2xl text-indigo-600">
-                    ✦
+                <div className="chat-empty-icon flex h-14 w-14 items-center justify-center rounded-2xl bg-indigo-50 text-2xl text-indigo-600">
+                  ✦
                 </div>
                 <h2 className="mt-5 text-lg font-semibold text-slate-900">
                   What would you like to know?
@@ -366,7 +370,11 @@ function Chat() {
                         )}
                         <select
                           value={outputLanguage}
-                          onChange={(event) => setOutputLanguage(event.target.value as SpeechLanguage)}
+                          onChange={(event) =>
+                            setOutputLanguage(
+                              event.target.value as SpeechLanguage,
+                            )
+                          }
                           className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs text-slate-700"
                           aria-label="Speech output language"
                         >
@@ -386,7 +394,10 @@ function Chat() {
                         >
                           <option value="">Default voice</option>
                           {voices.map((voice) => (
-                            <option key={`${voice.name}-${voice.lang}`} value={voice.name}>
+                            <option
+                              key={`${voice.name}-${voice.lang}`}
+                              value={voice.name}
+                            >
                               {voice.name} ({voice.lang})
                             </option>
                           ))}

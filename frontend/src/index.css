@@ -555,12 +555,18 @@ a {
 }
 .chat-page section {
   border: 0;
-  box-shadow: 10px 12px 0 rgba(169, 226, 211, 0.72), 0 24px 50px rgba(45, 39, 30, 0.1);
+  box-shadow:
+    10px 12px 0 rgba(169, 226, 211, 0.72),
+    0 24px 50px rgba(45, 39, 30, 0.1);
 }
 .chat-page section > div:first-child {
   background:
     linear-gradient(rgba(255, 255, 255, 0.58), rgba(255, 255, 255, 0.58)),
-    repeating-linear-gradient(0deg, transparent 0 34px, rgba(34, 35, 38, 0.035) 35px);
+    repeating-linear-gradient(
+      0deg,
+      transparent 0 34px,
+      rgba(34, 35, 38, 0.035) 35px
+    );
 }
 .chat-empty-icon {
   background: var(--coral) !important;
