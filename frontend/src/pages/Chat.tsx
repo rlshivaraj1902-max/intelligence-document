@@ -25,6 +25,7 @@ const formatSourceLocation = (source: ChatSource) => {
 
 function Chat() {
   const [question, setQuestion] = useState("");
+  const [conversationId, setConversationId] = useState<string | null>(null);
   const [messages, setMessages] = useState<ConversationMessage[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -48,7 +49,13 @@ function Chat() {
     ]);
 
     try {
-      const response = await askDocuments(trimmedQuestion);
+      const response = await askDocuments(
+        trimmedQuestion,
+        5,
+        conversationId,
+      );
+
+      setConversationId(response.conversation_id);
 
       setMessages((current) =>
         current.map((message) =>
@@ -57,7 +64,8 @@ function Chat() {
       );
     } catch (requestError) {
       console.error("Chat request failed:", requestError);
-      const message = "We could not answer that question. Check that the backend is running and try again.";
+      const message =
+        "We could not answer that question. Check that the backend is running and try again.";
 
       setError(message);
       setMessages((current) =>
@@ -70,16 +78,35 @@ function Chat() {
     }
   };
 
+  const startNewConversation = () => {
+    setConversationId(null);
+    setMessages([]);
+    setQuestion("");
+    setError("");
+  };
+
   return (
     <div className="min-h-[calc(100vh-4rem)] bg-slate-50 px-4 py-8 sm:px-8">
       <div className="mx-auto max-w-4xl">
         <header className="mb-8">
-          <p className="text-sm font-semibold uppercase tracking-[0.18em] text-indigo-600">
-            Ask Documents
-          </p>
-          <h1 className="mt-2 text-3xl font-bold tracking-tight text-slate-950">
-            A clearer way to find the answer.
-          </h1>
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <p className="text-sm font-semibold uppercase tracking-[0.18em] text-indigo-600">
+                Ask Documents
+              </p>
+              <h1 className="mt-2 text-3xl font-bold tracking-tight text-slate-950">
+                A clearer way to find the answer.
+              </h1>
+            </div>
+            <button
+              type="button"
+              onClick={startNewConversation}
+              disabled={loading || messages.length === 0}
+              className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              New conversation
+            </button>
+          </div>
           <p className="mt-2 max-w-2xl text-slate-600">
             Ask a question about your uploaded documents and review the sources
             behind every response.
@@ -122,11 +149,11 @@ function Chat() {
                           <div className="mt-3 grid gap-2">
                             {message.response.sources.map((source, index) => (
                               <div
-                                key={`${source.chunk_id ?? index}-${source.citation ?? index}`}
+                                key={`${source.chunk_id ?? index}-${source.source_number ?? index}`}
                                 className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-600"
                               >
                                 <span className="font-semibold text-indigo-600">
-                                  [{source.citation ?? index + 1}]
+                                  [{source.source_number ?? index + 1}]
                                 </span>{" "}
                                 {formatSourceLocation(source)}
                               </div>
@@ -155,7 +182,10 @@ function Chat() {
           </div>
 
           <div className="border-t border-slate-200 bg-slate-50 p-4 sm:p-5">
-            <form onSubmit={handleSubmit} className="flex flex-col gap-3 sm:flex-row">
+            <form
+              onSubmit={handleSubmit}
+              className="flex flex-col gap-3 sm:flex-row"
+            >
               <label htmlFor="document-question" className="sr-only">
                 Ask a question about your documents
               </label>

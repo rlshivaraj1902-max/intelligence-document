@@ -49,6 +49,7 @@ Rules:
 def generate_answer(
     question: str,
     context: str,
+    conversation_history: str = "",
 ) -> str:
     if not question or not question.strip():
         raise ValueError("Question cannot be empty.")
@@ -58,8 +59,18 @@ def generate_answer(
             "The uploaded documents do not contain enough information to answer this question."
         )
 
+    history_section = ""
+    if conversation_history.strip():
+        history_section = f"""
+PREVIOUS CONVERSATION:
+{conversation_history}
+END PREVIOUS CONVERSATION.
+"""
+
     prompt = f"""
 {SYSTEM_INSTRUCTION}
+
+{history_section}
 
 USER QUESTION:
 {question.strip()}
@@ -67,7 +78,8 @@ USER QUESTION:
 DOCUMENT CONTEXT:
 {context}
 
-Now answer the user's question using only the document context above.
+Use the previous conversation only to resolve references in the current question.
+Answer factual questions using only the document context above.
 """
 
     client = _chat_client or get_gemini_client()

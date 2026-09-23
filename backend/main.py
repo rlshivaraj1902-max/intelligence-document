@@ -1,6 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.api.chat import router as chat_router
 from app.api.documents import router as documents_router
 
 app = FastAPI(
@@ -38,4 +39,10 @@ app.include_router(
     documents_router,
     prefix="/api/documents",
     tags=["Documents"],
+)
+
+app.include_router(
+    chat_router,
+    prefix="/api/chat",
+    tags=["Chat"],
 )
