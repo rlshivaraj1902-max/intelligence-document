@@ -45,6 +45,11 @@ from app.services.document_comparison_service import (
     prepare_document_comparison,
 )
 
+from app.services.document_insight_service import (
+    InsightRequest,
+    generate_document_insight,
+)
+
 
 router = APIRouter()
 
@@ -631,6 +636,35 @@ def hybrid_search_documents(
 # IMPORTANT:
 # These routes must come BEFORE /{file_id}
 # =========================================================
+
+@router.post("/{file_id}/insights")
+def document_insights(
+    file_id: str,
+    request: InsightRequest,
+    db: Session = Depends(get_db),
+):
+    document = (
+        db.query(Document)
+        .filter(Document.file_id == file_id)
+        .first()
+    )
+    if document is None:
+        raise HTTPException(status_code=404, detail="Document not found")
+
+    try:
+        return generate_document_insight(
+            db=db,
+            document_id=document.id,
+            insight_type=request.type,
+            top_k=request.top_k,
+        ).model_dump()
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+    except Exception as error:
+        raise HTTPException(
+            status_code=502,
+            detail=f"Document insight generation failed: {str(error)}",
+        ) from error
 
 # =========================================================
 # MULTI-DOCUMENT Q&A / COMPARISON

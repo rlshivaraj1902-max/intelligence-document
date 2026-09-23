@@ -53,6 +53,18 @@ export const getDocumentChunks = async (fileId: string) => {
   return response.data;
 };
 
+export const generateDocumentInsight = async (
+  fileId: string,
+  type: "summary" | "key_points" | "faq" | "step_by_step" | "timeline",
+) => {
+  const response = await api.post(`/api/documents/${fileId}/insights`, {
+    type,
+    top_k: 12,
+  });
+
+  return response.data;
+};
+
 export const deleteDocument = async (fileId: string) => {
   const response = await api.delete(`/api/documents/${fileId}`);
 

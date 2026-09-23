@@ -3,10 +3,7 @@ import { Link } from "react-router-dom";
 function Navbar() {
   return (
     <header className="h-16 border-b bg-white px-6 flex items-center justify-between">
-      <Link
-        to="/"
-        className="text-xl font-bold text-gray-900"
-      >
+      <Link to="/" className="text-xl font-bold text-gray-900">
         Document Intelligence
       </Link>
 

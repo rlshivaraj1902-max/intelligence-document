@@ -5,9 +5,11 @@ import {
   getDocument,
   getDocumentChunks,
   getDocuments,
+  generateDocumentInsight,
   searchDocuments,
   uploadDocument,
 } from "../services/documentservice";
+import { downloadExport, type ExportFormat } from "../services/exportService";
 
 interface DocumentItem {
   id: number;
@@ -70,6 +72,113 @@ interface SearchSource {
   similarity: number;
 }
 
+type InsightType =
+  | "summary"
+  | "key_points"
+  | "faq"
+  | "step_by_step"
+  | "timeline";
+
+interface DocumentInsight {
+  type: InsightType;
+  content: string;
+  data: Record<string, unknown> | null;
+  sources: SearchSource[];
+  source_count: number;
+}
+
+interface InsightPoint {
+  point: string;
+  source_numbers: number[];
+}
+
+interface InsightFaqItem {
+  question: string;
+  answer: string;
+  source_numbers: number[];
+}
+
+interface InsightTimelineEvent {
+  date: string;
+  event: string;
+  source_numbers: number[];
+}
+
+const renderInsightContent = (insight: DocumentInsight) => {
+  if (insight.type === "key_points") {
+    const points = insight.data?.points as InsightPoint[] | undefined;
+
+    if (points?.length) {
+      return (
+        <ol className="space-y-3">
+          {points.map((item, index) => (
+            <li key={`${item.point}-${index}`} className="flex gap-3">
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-amber-100 text-sm font-semibold text-amber-800">
+                {index + 1}
+              </span>
+              <div className="pt-0.5 text-sm leading-6 text-gray-800">
+                {item.point}
+                <div className="mt-1 text-xs text-gray-500">
+                  Sources: {item.source_numbers.map((source) => `[${source}]`).join(", ")}
+                </div>
+              </div>
+            </li>
+          ))}
+        </ol>
+      );
+    }
+  }
+
+  if (insight.type === "faq") {
+    const items = insight.data?.items as InsightFaqItem[] | undefined;
+
+    if (items?.length) {
+      return (
+        <div className="space-y-2">
+          {items.map((item, index) => (
+            <details key={`${item.question}-${index}`} className="rounded-lg border border-gray-200 px-4 py-3">
+              <summary className="cursor-pointer text-sm font-semibold text-gray-900">
+                {item.question}
+              </summary>
+              <p className="mt-3 text-sm leading-6 text-gray-700">{item.answer}</p>
+              <p className="mt-2 text-xs text-gray-500">
+                Sources: {item.source_numbers.map((source) => `[${source}]`).join(", ")}
+              </p>
+            </details>
+          ))}
+        </div>
+      );
+    }
+  }
+
+  if (insight.type === "timeline") {
+    const events = insight.data?.events as InsightTimelineEvent[] | undefined;
+
+    if (events?.length) {
+      return (
+        <ol className="relative ml-2 space-y-5 border-l border-amber-200 pl-6">
+          {events.map((item, index) => (
+            <li key={`${item.date}-${item.event}-${index}`} className="relative">
+              <span className="absolute -left-[31px] top-1 h-3 w-3 rounded-full border-2 border-white bg-amber-600 ring-1 ring-amber-200" />
+              <p className="text-xs font-semibold uppercase tracking-wide text-amber-800">{item.date}</p>
+              <p className="mt-1 text-sm leading-6 text-gray-800">{item.event}</p>
+              <p className="mt-1 text-xs text-gray-500">
+                Sources: {item.source_numbers.map((source) => `[${source}]`).join(", ")}
+              </p>
+            </li>
+          ))}
+        </ol>
+      );
+    }
+  }
+
+  return (
+    <p className="whitespace-pre-wrap text-sm leading-7 text-gray-800">
+      {insight.content}
+    </p>
+  );
+};
+
 const Documents = () => {
   const [documents, setDocuments] = useState<DocumentItem[]>([]);
 
@@ -105,6 +214,17 @@ const Documents = () => {
   const [searchLoading, setSearchLoading] = useState(false);
 
   const [searchSubmitted, setSearchSubmitted] = useState(false);
+
+  const [insightType, setInsightType] = useState<InsightType>("summary");
+
+  const [insight, setInsight] = useState<DocumentInsight | null>(null);
+
+  const [insightLoading, setInsightLoading] = useState(false);
+  const [documentExportFormat, setDocumentExportFormat] = useState<ExportFormat>("pdf");
+
+  const exportResult = (title: string, content: string) => {
+    return downloadExport(title, content, documentExportFormat);
+  };
 
   // =====================================================
   // LOAD DOCUMENTS
@@ -285,6 +405,28 @@ const Documents = () => {
     );
   };
 
+  const handleInsight = async () => {
+    if (!selectedDocument) {
+      return;
+    }
+
+    try {
+      setInsightLoading(true);
+      setInsight(null);
+      setError("");
+      const result = await generateDocumentInsight(
+        selectedDocument.file_id,
+        insightType,
+      );
+      setInsight(result);
+    } catch (err) {
+      console.error("Document insight generation failed:", err);
+      setError("Could not generate this document insight.");
+    } finally {
+      setInsightLoading(false);
+    }
+  };
+
   const handleDelete = async (document: DocumentItem) => {
     const confirmed = window.confirm(
       `Delete "${document.filename}"? This will also delete its chunks and cannot be undone.`,
@@ -304,6 +446,7 @@ const Documents = () => {
       if (selectedDocument?.file_id === document.file_id) {
         setSelectedDocument(null);
         setChunks([]);
+        setInsight(null);
       }
 
       setSuccessMessage(
@@ -411,9 +554,29 @@ const Documents = () => {
               ) : (
                 <div className="space-y-4">
                   <article className="rounded-lg border border-indigo-200 bg-white p-5">
-                    <h3 className="text-sm font-semibold uppercase tracking-wide text-indigo-700">
-                      Answer
-                    </h3>
+                    <div className="flex items-center justify-between gap-3">
+                      <h3 className="text-sm font-semibold uppercase tracking-wide text-indigo-700">Answer</h3>
+                      <div className="flex items-center gap-2">
+                        <select
+                          value={documentExportFormat}
+                          onChange={(event) => setDocumentExportFormat(event.target.value as ExportFormat)}
+                          className="rounded-lg border border-indigo-200 bg-white px-2 py-1.5 text-xs text-indigo-700"
+                          aria-label="Answer export format"
+                        >
+                          <option value="pdf">PDF</option>
+                          <option value="docx">DOCX</option>
+                          <option value="txt">TXT</option>
+                          <option value="md">Markdown</option>
+                        </select>
+                        <button
+                          type="button"
+                          onClick={() => exportResult("document-answer", searchAnswer)}
+                          className="rounded-lg border border-indigo-200 px-3 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-50"
+                        >
+                          Export
+                        </button>
+                      </div>
+                    </div>
                     <p className="mt-3 whitespace-pre-wrap text-base leading-7 text-gray-800">
                       {searchAnswer}
                     </p>
@@ -698,6 +861,92 @@ const Documents = () => {
                 {/* =================================================
                     EXTRACTED TEXT
                 ================================================= */}
+
+                <div className="rounded-xl border border-amber-200 bg-amber-50 p-6 shadow-sm">
+                  <div className="mb-4">
+                    <h2 className="text-xl font-semibold text-gray-900">
+                      Knowledge Extraction
+                    </h2>
+                    <p className="mt-1 text-sm text-gray-600">
+                      Generate a grounded view of this document using its indexed chunks.
+                    </p>
+                  </div>
+
+                  <div className="flex flex-col gap-3 sm:flex-row">
+                    <select
+                      value={insightType}
+                      onChange={(event) =>
+                        setInsightType(event.target.value as InsightType)
+                      }
+                      className="rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900"
+                      aria-label="Insight type"
+                    >
+                      <option value="summary">Summary</option>
+                      <option value="key_points">Key points</option>
+                      <option value="faq">FAQ</option>
+                      <option value="step_by_step">Step-by-step explanation</option>
+                      <option value="timeline">Timeline</option>
+                    </select>
+                    <button
+                      type="button"
+                      onClick={handleInsight}
+                      disabled={insightLoading}
+                      className="rounded-lg bg-amber-700 px-5 py-2.5 font-medium text-white transition hover:bg-amber-800 disabled:cursor-not-allowed disabled:bg-gray-400"
+                    >
+                      {insightLoading ? "Generating..." : "Generate"}
+                    </button>
+                  </div>
+
+                  {insight && (
+                    <article className="mt-5 rounded-lg border border-amber-200 bg-white p-5">
+                      <div className="flex items-center justify-between gap-3">
+                        <h3 className="text-sm font-semibold uppercase tracking-wide text-amber-800">
+                          {insightType.replaceAll("_", " ")}
+                        </h3>
+                        <div className="flex items-center gap-2">
+                          <select
+                            value={documentExportFormat}
+                            onChange={(event) => setDocumentExportFormat(event.target.value as ExportFormat)}
+                            className="rounded-lg border border-amber-200 bg-white px-2 py-1.5 text-xs text-amber-800"
+                            aria-label="Insight export format"
+                          >
+                            <option value="pdf">PDF</option>
+                            <option value="docx">DOCX</option>
+                            <option value="txt">TXT</option>
+                            <option value="md">Markdown</option>
+                          </select>
+                          <button
+                            type="button"
+                            onClick={() => exportResult(`${insightType}-insight`, insight.content)}
+                            className="rounded-lg border border-amber-200 px-3 py-1.5 text-xs font-semibold text-amber-800 hover:bg-amber-50"
+                          >
+                            Export
+                          </button>
+                        </div>
+                      </div>
+                      <div className="mt-4">{renderInsightContent(insight)}</div>
+                      <div className="mt-5 border-t border-gray-100 pt-4">
+                        <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">
+                          Evidence
+                        </p>
+                        <div className="mt-2 flex flex-wrap gap-2">
+                          {insight.sources.map((source) => (
+                            <span
+                              key={`${source.chunk_id}-${source.citation}`}
+                              className="rounded-full bg-gray-100 px-3 py-1 text-xs text-gray-600"
+                            >
+                              [{source.citation}] {source.filename || "Document"}
+                              {source.page_number !== null && ` · p. ${source.page_number}`}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                      <p className="mt-4 text-xs text-gray-500">
+                        Grounded in {insight.source_count} retrieved source{insight.source_count === 1 ? "" : "s"}.
+                      </p>
+                    </article>
+                  )}
+                </div>
 
                 <div className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
                   <h2 className="mb-4 text-xl font-semibold text-gray-900">

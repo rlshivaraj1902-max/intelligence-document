@@ -5,6 +5,7 @@ import {
   type ChatResponse,
   type ChatSource,
 } from "../services/chatService";
+import { downloadExport, type ExportFormat } from "../services/exportService";
 
 interface ConversationMessage {
   id: number;
@@ -29,6 +30,7 @@ function Chat() {
   const [messages, setMessages] = useState<ConversationMessage[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [exportFormat, setExportFormat] = useState<ExportFormat>("pdf");
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -49,11 +51,7 @@ function Chat() {
     ]);
 
     try {
-      const response = await askDocuments(
-        trimmedQuestion,
-        5,
-        conversationId,
-      );
+      const response = await askDocuments(trimmedQuestion, 5, conversationId);
 
       setConversationId(response.conversation_id);
 
@@ -140,6 +138,27 @@ function Chat() {
                       <p className="whitespace-pre-wrap text-sm leading-7 text-slate-700">
                         {message.response.answer}
                       </p>
+
+                      <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-200 pt-4">
+                        <select
+                          value={exportFormat}
+                          onChange={(event) => setExportFormat(event.target.value as ExportFormat)}
+                          className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs text-slate-700"
+                          aria-label="Export format"
+                        >
+                          <option value="pdf">PDF</option>
+                          <option value="docx">DOCX</option>
+                          <option value="txt">TXT</option>
+                          <option value="md">Markdown</option>
+                        </select>
+                        <button
+                          type="button"
+                          onClick={() => downloadExport(message.question, message.response!.answer, exportFormat)}
+                          className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100"
+                        >
+                          Export answer
+                        </button>
+                      </div>
 
                       {message.response.sources.length > 0 && (
                         <div className="mt-5 border-t border-slate-200 pt-4">
