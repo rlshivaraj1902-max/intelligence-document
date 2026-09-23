@@ -1,16 +1,9 @@
-import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
-import type { ReactNode } from "react";
+import { BrowserRouter, Routes, Route } from "react-router-dom";
 import Home from "./pages/home";
 import Documents from "./pages/Documents";
 import Chat from "./pages/Chat";
 import Navbar from "./components/navbar";
 import Sidebar from "./components/sidebar";
-import Auth from "./pages/Auth";
-import { getToken } from "./services/authService";
-
-function ProtectedRoute({ children }: { children: ReactNode }) {
-  return getToken() ? children : <Navigate to="/auth" replace />;
-}
 
 function App() {
   return (
@@ -24,23 +17,8 @@ function App() {
           <main className="flex-1">
             <Routes>
               <Route path="/" element={<Home />} />
-              <Route path="/auth" element={<Auth />} />
-              <Route
-                path="/documents"
-                element={
-                  <ProtectedRoute>
-                    <Documents />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/chat"
-                element={
-                  <ProtectedRoute>
-                    <Chat />
-                  </ProtectedRoute>
-                }
-              />
+              <Route path="/documents" element={<Documents />} />
+              <Route path="/chat" element={<Chat />} />
             </Routes>
           </main>
         </div>

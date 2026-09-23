@@ -36,7 +36,6 @@ def search_similar_chunks(
     query: str,
     top_k: int = 5,
     document_ids: Sequence[int] | None = None,
-    user_id: int | None = None,
 ) -> list[dict[str, Any]]:
     """
     Perform semantic similarity search using pgvector.
@@ -83,7 +82,6 @@ def search_similar_chunks(
         .where(
             DocumentChunk.chunk_level == "child"
         )
-        .where(Document.user_id == user_id if user_id is not None else True)
         .where(
             DocumentChunk.document_id.in_(document_ids)
             if document_ids is not None
@@ -117,7 +115,6 @@ def search_keyword_chunks(
     query: str,
     top_k: int = 5,
     document_ids: Sequence[int] | None = None,
-    user_id: int | None = None,
 ) -> list[dict[str, Any]]:
     """Search child chunks using PostgreSQL full-text search."""
 
@@ -144,7 +141,6 @@ def search_keyword_chunks(
         select(DocumentChunk, Document.filename, rank.label("rank"))
         .join(Document, Document.id == DocumentChunk.document_id)
         .where(DocumentChunk.chunk_level == "child")
-        .where(Document.user_id == user_id if user_id is not None else True)
         .where(search_vector.op("@@")(search_query))
         .where(
             DocumentChunk.document_id.in_(document_ids)
@@ -171,7 +167,6 @@ def search_hybrid_chunks(
     query: str,
     top_k: int = 5,
     document_ids: Sequence[int] | None = None,
-    user_id: int | None = None,
 ) -> list[dict[str, Any]]:
     """Fuse semantic and PostgreSQL keyword results with reciprocal rank."""
 
@@ -190,14 +185,12 @@ def search_hybrid_chunks(
         query,
         candidate_k,
         document_ids=document_ids,
-        user_id=user_id,
     )
     keyword_results = search_keyword_chunks(
         db,
         query,
         candidate_k,
         document_ids=document_ids,
-        user_id=user_id,
     )
     fused: dict[int, dict[str, Any]] = {}
     reciprocal_rank_constant = 60

@@ -4,8 +4,6 @@ from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, Field
 
 from app.services.export_service import render_export
-from app.auth import get_current_user
-from app.user_models import User
 
 
 router = APIRouter()
@@ -20,7 +18,6 @@ class ExportRequest(BaseModel):
 @router.post("")
 def export_document(
     request: ExportRequest,
-    user: User = Depends(get_current_user),
 ) -> Response:
     try:
         payload, media_type, filename = render_export(
