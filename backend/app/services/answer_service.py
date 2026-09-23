@@ -4,7 +4,7 @@ from typing import Any
 from dotenv import load_dotenv
 from google import genai
 from google.genai import types
-from google.genai.errors import ServerError
+from google.genai.errors import ClientError, ServerError
 from sqlalchemy.orm import Session
 
 from app.services.context_builder import build_retrieved_context
@@ -21,9 +21,15 @@ else:
     _chat_client = None
 
 
-GEMINI_GENERATION_MODELS = (
-    "gemini-3.6-flash",
-    "gemini-3.6-flash-lite",
+GEMINI_GENERATION_MODELS = tuple(
+    dict.fromkeys(
+        (
+            ANSWER_MODEL,
+            "gemini-3.6-flash",
+            "gemini-3.6-flash-lite",
+            "gemini-2.5-flash",
+        )
+    )
 )
 
 
@@ -83,15 +89,25 @@ Answer factual questions using only the document context above.
 """
 
     client = _chat_client or get_gemini_client()
-    response = client.models.generate_content(
-        model=ANSWER_MODEL,
-        contents=[
-            types.Content(
-                role="user",
-                parts=[types.Part.from_text(text=prompt)],
+    response = None
+    for model in GEMINI_GENERATION_MODELS:
+        try:
+            response = client.models.generate_content(
+                model=model,
+                contents=[
+                    types.Content(
+                        role="user",
+                        parts=[types.Part.from_text(text=prompt)],
+                    )
+                ],
             )
-        ],
-    )
+            break
+        except (ClientError, ServerError) as error:
+            if model == GEMINI_GENERATION_MODELS[-1]:
+                raise
+
+    if response is None:
+        raise RuntimeError("Gemini did not return an answer.")
 
     answer = getattr(response, "text", None)
     if not answer:

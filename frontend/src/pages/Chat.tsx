@@ -180,8 +180,14 @@ function Chat() {
       }
     } catch (requestError) {
       console.error("Chat request failed:", requestError);
-      const message =
-        "We could not answer that question. Check that the backend is running and try again.";
+      const responseDetail = (
+        requestError as {
+          response?: { data?: { detail?: string } };
+        }
+      ).response?.data?.detail;
+      const message = responseDetail
+        ? `We could not answer that question: ${responseDetail}`
+        : "We could not answer that question. Check that the backend is running and try again.";
 
       setError(message);
       setMessages((current) =>

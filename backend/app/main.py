@@ -6,6 +6,10 @@ from app.api.documents import router as documents_router
 from app.api.export import router as export_router
 
 from app import chunk_models, conversation_models, models
+from app.database import Base, engine
+
+
+Base.metadata.create_all(bind=engine)
 
 
 app = FastAPI(
