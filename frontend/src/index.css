@@ -439,6 +439,167 @@ a {
   backdrop-filter: blur(10px);
 }
 
+.documents-page {
+  position: relative;
+  overflow: hidden;
+}
+.documents-page::before,
+.chat-page::before {
+  content: "";
+  position: absolute;
+  width: 420px;
+  height: 420px;
+  top: 100px;
+  right: -180px;
+  border: 1px solid rgba(243, 111, 95, 0.18);
+  border-radius: 50%;
+  pointer-events: none;
+}
+.documents-page > div,
+.chat-page > div {
+  position: relative;
+  z-index: 1;
+}
+.documents-hero {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 24px 4px 8px;
+}
+.documents-hero h1 {
+  margin-top: 12px;
+  font-size: clamp(36px, 5vw, 62px);
+  line-height: 0.95;
+  letter-spacing: -0.065em;
+}
+.document-hero-stat {
+  display: grid;
+  min-width: 140px;
+  padding: 16px 18px;
+  border-left: 3px solid var(--coral);
+  background: rgba(255, 250, 243, 0.72);
+}
+.document-hero-stat span {
+  font-family: "DM Mono", monospace;
+  font-size: 29px;
+  line-height: 1;
+}
+.document-hero-stat small {
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+.semantic-panel {
+  position: relative;
+  overflow: hidden;
+  border: 0 !important;
+  background: var(--ink) !important;
+  box-shadow: 12px 14px 0 rgba(169, 226, 211, 0.8) !important;
+}
+.semantic-panel::after {
+  content: "↗";
+  position: absolute;
+  top: 18px;
+  right: 24px;
+  color: var(--aqua);
+  font-size: 42px;
+  font-weight: 300;
+}
+.semantic-panel h2,
+.semantic-panel p,
+.semantic-panel label,
+.semantic-panel .text-gray-600 {
+  color: #fff;
+}
+.semantic-panel input {
+  border-color: rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.96);
+}
+.semantic-panel > form button[type="submit"] {
+  background: var(--coral);
+}
+.semantic-panel > form button[type="submit"]:hover {
+  background: #ff8977;
+}
+.upload-panel {
+  border-color: rgba(34, 35, 38, 0.1) !important;
+  background: #fffaf3 !important;
+  box-shadow: 8px 8px 0 rgba(213, 201, 244, 0.55) !important;
+}
+.upload-panel input[type="file"] {
+  border: 1px dashed rgba(34, 35, 38, 0.25);
+  background: rgba(255, 255, 255, 0.7);
+}
+.upload-panel button:first-of-type {
+  background: var(--ink);
+}
+.upload-panel button:first-of-type:hover {
+  background: var(--coral);
+}
+.chat-page {
+  position: relative;
+  overflow: hidden;
+}
+.chat-page header {
+  padding: 22px 4px 4px;
+}
+.chat-page header h1 {
+  max-width: 620px;
+  font-size: clamp(36px, 5vw, 64px);
+  line-height: 0.98;
+  letter-spacing: -0.065em;
+}
+.chat-page section {
+  border: 0;
+  box-shadow: 10px 12px 0 rgba(169, 226, 211, 0.72), 0 24px 50px rgba(45, 39, 30, 0.1);
+}
+.chat-page section > div:first-child {
+  background:
+    linear-gradient(rgba(255, 255, 255, 0.58), rgba(255, 255, 255, 0.58)),
+    repeating-linear-gradient(0deg, transparent 0 34px, rgba(34, 35, 38, 0.035) 35px);
+}
+.chat-empty-icon {
+  background: var(--coral) !important;
+  color: #fff !important;
+  box-shadow: 6px 6px 0 var(--lilac);
+}
+.chat-page section > div:last-child {
+  background: var(--ink);
+  border-color: transparent;
+}
+.chat-page section > div:last-child input {
+  border-color: transparent;
+}
+.chat-page section > div:last-child p {
+  color: rgba(255, 255, 255, 0.62);
+}
+.chat-page section > div:last-child button[type="submit"] {
+  background: var(--coral);
+}
+.chat-page section > div:last-child button[type="submit"]:hover {
+  background: #ff8977;
+}
+@media (max-width: 640px) {
+  .documents-hero {
+    align-items: start;
+    flex-direction: column;
+  }
+  .document-hero-stat {
+    width: 100%;
+  }
+  .semantic-panel,
+  .upload-panel {
+    box-shadow: 5px 6px 0 rgba(169, 226, 211, 0.65) !important;
+  }
+  .chat-page section {
+    box-shadow: 5px 6px 0 rgba(169, 226, 211, 0.65);
+  }
+}
+
 @keyframes page-in {
   from {
     opacity: 0;

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import {
   deleteDocument,
@@ -239,6 +239,7 @@ const Documents = () => {
   const [insightLoading, setInsightLoading] = useState(false);
   const [documentExportFormat, setDocumentExportFormat] =
     useState<ExportFormat>("pdf");
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const exportResult = (title: string, content: string) => {
     return downloadExport(title, content, documentExportFormat);
@@ -415,6 +416,23 @@ const Documents = () => {
     }
   };
 
+  const clearSearch = () => {
+    setSearchQuery("");
+    setSearchSubmitted(false);
+    setSearchAnswer("");
+    setSearchSources([]);
+    setSearchResults([]);
+  };
+
+  const clearUpload = () => {
+    setSelectedFile(null);
+    setError("");
+    setSuccessMessage("");
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
+  };
+
   const toggleDocumentForSearch = (documentId: number) => {
     setSelectedDocumentIds((currentIds) =>
       currentIds.includes(documentId)
@@ -517,15 +535,22 @@ const Documents = () => {
             PAGE HEADER
         ================================================= */}
 
-        <div className="mb-8">
-          <h1 className="text-3xl font-bold text-gray-900">Documents</h1>
+        <div className="documents-hero mb-8">
+          <div>
+            <p className="eyebrow">Your knowledge studio</p>
+            <h1 className="text-3xl font-bold text-gray-900">Documents</h1>
 
-          <p className="mt-2 text-gray-600">
-            Upload, inspect, and explore your processed documents.
-          </p>
+            <p className="mt-2 text-gray-600">
+              Upload, inspect, and explore your processed documents.
+            </p>
+          </div>
+          <div className="document-hero-stat">
+            <span>{documents.length.toString().padStart(2, "0")}</span>
+            <small>indexed sources</small>
+          </div>
         </div>
 
-        <div className="mb-8 rounded-xl border border-indigo-200 bg-indigo-50 p-6 shadow-sm">
+        <div className="semantic-panel mb-8 rounded-xl border border-indigo-200 bg-indigo-50 p-6 shadow-sm">
           <div className="mb-4">
             <h2 className="text-xl font-semibold text-gray-900">
               Semantic Search
@@ -554,6 +579,14 @@ const Documents = () => {
               className="rounded-lg bg-indigo-600 px-6 py-2.5 font-medium text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:bg-gray-400"
             >
               {searchLoading ? "Searching..." : "Search"}
+            </button>
+            <button
+              type="button"
+              onClick={clearSearch}
+              disabled={!searchQuery && !searchSubmitted}
+              className="rounded-lg border border-indigo-200 bg-white px-5 py-2.5 font-medium text-indigo-700 transition hover:bg-indigo-50 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              Clear
             </button>
           </form>
 
@@ -684,13 +717,17 @@ const Documents = () => {
             UPLOAD SECTION
         ================================================= */}
 
-        <div className="mb-8 rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
-          <h2 className="mb-4 text-xl font-semibold text-gray-900">
-            Upload Document
-          </h2>
+        <div className="upload-panel mb-8 rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
+          <div className="mb-4">
+            <p className="eyebrow">Add to the index</p>
+            <h2 className="mt-1 text-xl font-semibold text-gray-900">
+              Upload Document
+            </h2>
+          </div>
 
           <div className="flex flex-col gap-4 md:flex-row md:items-center">
             <input
+              ref={fileInputRef}
               type="file"
               accept=".pdf,.docx,.pptx,.txt"
               onChange={handleFileChange}
@@ -703,6 +740,14 @@ const Documents = () => {
               className="rounded-lg bg-blue-600 px-6 py-2.5 font-medium text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-gray-400"
             >
               {loading ? "Processing..." : "Upload"}
+            </button>
+            <button
+              type="button"
+              onClick={clearUpload}
+              disabled={!selectedFile && !successMessage && !error}
+              className="rounded-lg border border-gray-300 px-6 py-2.5 font-medium text-gray-700 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              Clear
             </button>
           </div>
 

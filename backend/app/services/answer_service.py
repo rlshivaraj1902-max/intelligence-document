@@ -116,6 +116,48 @@ Answer factual questions using only the document context above.
     return answer.strip()
 
 
+def translate_for_speech(text: str, target_language: str) -> str:
+    if not text or not text.strip():
+        raise ValueError("Text cannot be empty.")
+
+    if target_language == "en-US":
+        return text.strip()
+
+    language_name = "Kannada" if target_language == "kn-IN" else "English"
+    prompt = f"""
+Translate the following response into {language_name} for spoken narration.
+Write the Kannada translation in Kannada script, not English transliteration.
+Preserve the meaning, numbers, names, and source citations. Do not add commentary.
+
+TEXT:
+{text.strip()}
+"""
+
+    client = _chat_client or get_gemini_client()
+    response = None
+    for model in GEMINI_GENERATION_MODELS:
+        try:
+            response = client.models.generate_content(
+                model=model,
+                contents=[
+                    types.Content(
+                        role="user",
+                        parts=[types.Part.from_text(text=prompt)],
+                    )
+                ],
+            )
+            break
+        except (ClientError, ServerError):
+            if model == GEMINI_GENERATION_MODELS[-1]:
+                raise
+
+    translated = getattr(response, "text", None) if response else None
+    if not translated:
+        raise RuntimeError("Gemini returned an empty translation.")
+
+    return translated.strip()
+
+
 def _is_comparison_question(question: str) -> bool:
     comparison_terms = (
         "compare",

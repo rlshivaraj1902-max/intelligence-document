@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 
 import {
   askDocuments,
+  translateForSpeech,
   type ChatResponse,
   type ChatSource,
 } from "../services/chatService";
@@ -16,6 +17,12 @@ interface ConversationMessage {
 
 interface SpeechRecognitionResultEvent extends Event {
   results: SpeechRecognitionResultList;
+}
+
+type SpeechLanguage = "en-US" | "kn-IN";
+
+interface SpeechRecognitionErrorEvent extends Event {
+  error?: string;
 }
 
 interface SpeechRecognitionInstance extends EventTarget {
@@ -56,6 +63,11 @@ function Chat() {
   const [error, setError] = useState("");
   const [exportFormat, setExportFormat] = useState<ExportFormat>("pdf");
   const [isListening, setIsListening] = useState(false);
+  const [outputLanguage, setOutputLanguage] = useState<SpeechLanguage>("en-US");
+  const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
+  const [selectedVoiceName, setSelectedVoiceName] = useState("");
+  const selectedVoiceManuallyRef = useRef(false);
+  const [isSpeechPaused, setIsSpeechPaused] = useState(false);
   const [speakingMessageId, setSpeakingMessageId] = useState<number | null>(
     null,
   );
@@ -67,21 +79,42 @@ function Chat() {
   });
   const recognitionRef = useRef<SpeechRecognitionInstance | null>(null);
   const voiceQueryRef = useRef(false);
+  const speechRunRef = useRef(0);
 
   useEffect(() => {
+    const loadVoices = () => setVoices(window.speechSynthesis?.getVoices() || []);
+    loadVoices();
+    window.speechSynthesis?.addEventListener("voiceschanged", loadVoices);
     return () => {
       recognitionRef.current?.stop();
-      window.speechSynthesis.cancel();
+      window.speechSynthesis?.cancel();
+      window.speechSynthesis?.removeEventListener("voiceschanged", loadVoices);
     };
   }, []);
 
+  useEffect(() => {
+    if (selectedVoiceManuallyRef.current || voices.length === 0) return;
+
+    const preferredLanguage = outputLanguage.toLowerCase();
+    const preferredVoice = voices.find((voice) =>
+      voice.lang.toLowerCase().startsWith(preferredLanguage.slice(0, 2)),
+    );
+
+    if (preferredVoice) {
+      setSelectedVoiceName(preferredVoice.name);
+    }
+  }, [outputLanguage, voices]);
+
   const stopSpeaking = () => {
-    window.speechSynthesis.cancel();
+    speechRunRef.current += 1;
+    window.speechSynthesis?.cancel();
     setSpeakingMessageId(null);
+    setIsSpeechPaused(false);
   };
 
-  const speakAnswer = (messageId: number, answer: string) => {
+  const speakAnswer = async (messageId: number, answer: string) => {
     if (!window.speechSynthesis) {
+      setError("Voice output is not supported in this browser.");
       return;
     }
 
@@ -91,11 +124,53 @@ function Chat() {
     }
 
     stopSpeaking();
-    const utterance = new SpeechSynthesisUtterance(answer);
-    utterance.onend = () => setSpeakingMessageId(null);
-    utterance.onerror = () => setSpeakingMessageId(null);
+    const speechRun = ++speechRunRef.current;
+    let speechText = answer;
+    if (outputLanguage === "kn-IN") {
+      try {
+        speechText = await translateForSpeech(answer, outputLanguage);
+      } catch {
+        setError("We could not translate this answer to Kannada for speech.");
+        return;
+      }
+    }
+
+    if (speechRun !== speechRunRef.current) return;
+    const chunks = speechText.match(/[^.!?\n]+[.!?]?(?:\s+|$)/g) || [speechText];
+    const selectedVoice = voices.find(
+      (voice) => voice.name === selectedVoiceName,
+    );
+    const speakChunk = (index: number) => {
+      if (speechRun !== speechRunRef.current || index >= chunks.length) {
+        setSpeakingMessageId(null);
+        setIsSpeechPaused(false);
+        return;
+      }
+      const utterance = new SpeechSynthesisUtterance(chunks[index].trim());
+      utterance.lang = outputLanguage;
+      if (selectedVoice) utterance.voice = selectedVoice;
+      utterance.onend = () => speakChunk(index + 1);
+      utterance.onerror = () => {
+        setSpeakingMessageId(null);
+        setIsSpeechPaused(false);
+        setError("Voice output failed. Please try again.");
+      };
+      window.speechSynthesis.speak(utterance);
+    };
     setSpeakingMessageId(messageId);
-    window.speechSynthesis.speak(utterance);
+    setIsSpeechPaused(false);
+    speakChunk(0);
+  };
+
+  const toggleSpeechPause = () => {
+    if (!window.speechSynthesis || speakingMessageId === null) return;
+    if (isSpeechPaused) {
+      window.speechSynthesis.resume();
+      setIsSpeechPaused(false);
+    } else {
+      window.speechSynthesis.pause();
+      setIsSpeechPaused(true);
+    }
   };
 
   const toggleVoiceInput = () => {
@@ -129,9 +204,14 @@ function Chat() {
         setError("");
       }
     };
-    recognition.onerror = () => {
+    recognition.onerror = (event) => {
       setIsListening(false);
-      setError("We could not hear that. Please try the microphone again.");
+      const recognitionError = (event as SpeechRecognitionErrorEvent).error;
+      setError(
+        recognitionError === "not-allowed" || recognitionError === "service-not-allowed"
+          ? "Microphone permission was denied. Allow microphone access and try again."
+          : "We could not hear that. Please try the microphone again.",
+      );
     };
     recognition.onend = () => {
       recognitionRef.current = null;
@@ -239,8 +319,8 @@ function Chat() {
           <div className="min-h-90 space-y-6 p-5 sm:p-8">
             {messages.length === 0 ? (
               <div className="flex min-h-75 flex-col items-center justify-center text-center">
-                <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-indigo-50 text-2xl text-indigo-600">
-                  ?
+                  <div className="chat-empty-icon flex h-14 w-14 items-center justify-center rounded-2xl bg-indigo-50 text-2xl text-indigo-600">
+                    ✦
                 </div>
                 <h2 className="mt-5 text-lg font-semibold text-slate-900">
                   What would you like to know?
@@ -275,6 +355,42 @@ function Chat() {
                             ? "Stop speaking"
                             : "Read aloud"}
                         </button>
+                        {speakingMessageId === message.id && (
+                          <button
+                            type="button"
+                            onClick={toggleSpeechPause}
+                            className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100"
+                          >
+                            {isSpeechPaused ? "Resume" : "Pause"}
+                          </button>
+                        )}
+                        <select
+                          value={outputLanguage}
+                          onChange={(event) => setOutputLanguage(event.target.value as SpeechLanguage)}
+                          className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs text-slate-700"
+                          aria-label="Speech output language"
+                        >
+                          <option value="en-US">English speech</option>
+                          <option value="kn-IN">Kannada speech</option>
+                        </select>
+                        <select
+                          value={selectedVoiceName}
+                          onChange={(event) => {
+                            selectedVoiceManuallyRef.current = Boolean(
+                              event.target.value,
+                            );
+                            setSelectedVoiceName(event.target.value);
+                          }}
+                          className="max-w-52 rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs text-slate-700"
+                          aria-label="Speech voice"
+                        >
+                          <option value="">Default voice</option>
+                          {voices.map((voice) => (
+                            <option key={`${voice.name}-${voice.lang}`} value={voice.name}>
+                              {voice.name} ({voice.lang})
+                            </option>
+                          ))}
+                        </select>
                         <select
                           value={exportFormat}
                           onChange={(event) =>
