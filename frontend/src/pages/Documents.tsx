@@ -119,7 +119,10 @@ const renderInsightContent = (insight: DocumentInsight) => {
               <div className="pt-0.5 text-sm leading-6 text-gray-800">
                 {item.point}
                 <div className="mt-1 text-xs text-gray-500">
-                  Sources: {item.source_numbers.map((source) => `[${source}]`).join(", ")}
+                  Sources:{" "}
+                  {item.source_numbers
+                    .map((source) => `[${source}]`)
+                    .join(", ")}
                 </div>
               </div>
             </li>
@@ -136,13 +139,19 @@ const renderInsightContent = (insight: DocumentInsight) => {
       return (
         <div className="space-y-2">
           {items.map((item, index) => (
-            <details key={`${item.question}-${index}`} className="rounded-lg border border-gray-200 px-4 py-3">
+            <details
+              key={`${item.question}-${index}`}
+              className="rounded-lg border border-gray-200 px-4 py-3"
+            >
               <summary className="cursor-pointer text-sm font-semibold text-gray-900">
                 {item.question}
               </summary>
-              <p className="mt-3 text-sm leading-6 text-gray-700">{item.answer}</p>
+              <p className="mt-3 text-sm leading-6 text-gray-700">
+                {item.answer}
+              </p>
               <p className="mt-2 text-xs text-gray-500">
-                Sources: {item.source_numbers.map((source) => `[${source}]`).join(", ")}
+                Sources:{" "}
+                {item.source_numbers.map((source) => `[${source}]`).join(", ")}
               </p>
             </details>
           ))}
@@ -158,12 +167,20 @@ const renderInsightContent = (insight: DocumentInsight) => {
       return (
         <ol className="relative ml-2 space-y-5 border-l border-amber-200 pl-6">
           {events.map((item, index) => (
-            <li key={`${item.date}-${item.event}-${index}`} className="relative">
+            <li
+              key={`${item.date}-${item.event}-${index}`}
+              className="relative"
+            >
               <span className="absolute -left-[31px] top-1 h-3 w-3 rounded-full border-2 border-white bg-amber-600 ring-1 ring-amber-200" />
-              <p className="text-xs font-semibold uppercase tracking-wide text-amber-800">{item.date}</p>
-              <p className="mt-1 text-sm leading-6 text-gray-800">{item.event}</p>
+              <p className="text-xs font-semibold uppercase tracking-wide text-amber-800">
+                {item.date}
+              </p>
+              <p className="mt-1 text-sm leading-6 text-gray-800">
+                {item.event}
+              </p>
               <p className="mt-1 text-xs text-gray-500">
-                Sources: {item.source_numbers.map((source) => `[${source}]`).join(", ")}
+                Sources:{" "}
+                {item.source_numbers.map((source) => `[${source}]`).join(", ")}
               </p>
             </li>
           ))}
@@ -220,7 +237,8 @@ const Documents = () => {
   const [insight, setInsight] = useState<DocumentInsight | null>(null);
 
   const [insightLoading, setInsightLoading] = useState(false);
-  const [documentExportFormat, setDocumentExportFormat] = useState<ExportFormat>("pdf");
+  const [documentExportFormat, setDocumentExportFormat] =
+    useState<ExportFormat>("pdf");
 
   const exportResult = (title: string, content: string) => {
     return downloadExport(title, content, documentExportFormat);
@@ -493,7 +511,7 @@ const Documents = () => {
   // =====================================================
 
   return (
-    <div className="min-h-screen bg-gray-50 p-6">
+    <div className="documents-page min-h-screen p-6">
       <div className="mx-auto max-w-7xl">
         {/* =================================================
             PAGE HEADER
@@ -555,11 +573,17 @@ const Documents = () => {
                 <div className="space-y-4">
                   <article className="rounded-lg border border-indigo-200 bg-white p-5">
                     <div className="flex items-center justify-between gap-3">
-                      <h3 className="text-sm font-semibold uppercase tracking-wide text-indigo-700">Answer</h3>
+                      <h3 className="text-sm font-semibold uppercase tracking-wide text-indigo-700">
+                        Answer
+                      </h3>
                       <div className="flex items-center gap-2">
                         <select
                           value={documentExportFormat}
-                          onChange={(event) => setDocumentExportFormat(event.target.value as ExportFormat)}
+                          onChange={(event) =>
+                            setDocumentExportFormat(
+                              event.target.value as ExportFormat,
+                            )
+                          }
                           className="rounded-lg border border-indigo-200 bg-white px-2 py-1.5 text-xs text-indigo-700"
                           aria-label="Answer export format"
                         >
@@ -570,7 +594,9 @@ const Documents = () => {
                         </select>
                         <button
                           type="button"
-                          onClick={() => exportResult("document-answer", searchAnswer)}
+                          onClick={() =>
+                            exportResult("document-answer", searchAnswer)
+                          }
                           className="rounded-lg border border-indigo-200 px-3 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-50"
                         >
                           Export
@@ -868,7 +894,8 @@ const Documents = () => {
                       Knowledge Extraction
                     </h2>
                     <p className="mt-1 text-sm text-gray-600">
-                      Generate a grounded view of this document using its indexed chunks.
+                      Generate a grounded view of this document using its
+                      indexed chunks.
                     </p>
                   </div>
 
@@ -884,7 +911,9 @@ const Documents = () => {
                       <option value="summary">Summary</option>
                       <option value="key_points">Key points</option>
                       <option value="faq">FAQ</option>
-                      <option value="step_by_step">Step-by-step explanation</option>
+                      <option value="step_by_step">
+                        Step-by-step explanation
+                      </option>
                       <option value="timeline">Timeline</option>
                     </select>
                     <button
@@ -906,7 +935,11 @@ const Documents = () => {
                         <div className="flex items-center gap-2">
                           <select
                             value={documentExportFormat}
-                            onChange={(event) => setDocumentExportFormat(event.target.value as ExportFormat)}
+                            onChange={(event) =>
+                              setDocumentExportFormat(
+                                event.target.value as ExportFormat,
+                              )
+                            }
                             className="rounded-lg border border-amber-200 bg-white px-2 py-1.5 text-xs text-amber-800"
                             aria-label="Insight export format"
                           >
@@ -917,14 +950,21 @@ const Documents = () => {
                           </select>
                           <button
                             type="button"
-                            onClick={() => exportResult(`${insightType}-insight`, insight.content)}
+                            onClick={() =>
+                              exportResult(
+                                `${insightType}-insight`,
+                                insight.content,
+                              )
+                            }
                             className="rounded-lg border border-amber-200 px-3 py-1.5 text-xs font-semibold text-amber-800 hover:bg-amber-50"
                           >
                             Export
                           </button>
                         </div>
                       </div>
-                      <div className="mt-4">{renderInsightContent(insight)}</div>
+                      <div className="mt-4">
+                        {renderInsightContent(insight)}
+                      </div>
                       <div className="mt-5 border-t border-gray-100 pt-4">
                         <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">
                           Evidence
@@ -935,14 +975,17 @@ const Documents = () => {
                               key={`${source.chunk_id}-${source.citation}`}
                               className="rounded-full bg-gray-100 px-3 py-1 text-xs text-gray-600"
                             >
-                              [{source.citation}] {source.filename || "Document"}
-                              {source.page_number !== null && ` · p. ${source.page_number}`}
+                              [{source.citation}]{" "}
+                              {source.filename || "Document"}
+                              {source.page_number !== null &&
+                                ` · p. ${source.page_number}`}
                             </span>
                           ))}
                         </div>
                       </div>
                       <p className="mt-4 text-xs text-gray-500">
-                        Grounded in {insight.source_count} retrieved source{insight.source_count === 1 ? "" : "s"}.
+                        Grounded in {insight.source_count} retrieved source
+                        {insight.source_count === 1 ? "" : "s"}.
                       </p>
                     </article>
                   )}

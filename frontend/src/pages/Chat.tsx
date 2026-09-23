@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import {
   askDocuments,
@@ -12,6 +12,30 @@ interface ConversationMessage {
   question: string;
   response?: ChatResponse;
   error?: string;
+}
+
+interface SpeechRecognitionResultEvent extends Event {
+  results: SpeechRecognitionResultList;
+}
+
+interface SpeechRecognitionInstance extends EventTarget {
+  continuous: boolean;
+  interimResults: boolean;
+  lang: string;
+  onend: (() => void) | null;
+  onerror: ((event: Event) => void) | null;
+  onresult: ((event: SpeechRecognitionResultEvent) => void) | null;
+  start: () => void;
+  stop: () => void;
+}
+
+interface SpeechRecognitionConstructor {
+  new (): SpeechRecognitionInstance;
+}
+
+interface SpeechWindow extends Window {
+  SpeechRecognition?: SpeechRecognitionConstructor;
+  webkitSpeechRecognition?: SpeechRecognitionConstructor;
 }
 
 const formatSourceLocation = (source: ChatSource) => {
@@ -31,6 +55,94 @@ function Chat() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [exportFormat, setExportFormat] = useState<ExportFormat>("pdf");
+  const [isListening, setIsListening] = useState(false);
+  const [speakingMessageId, setSpeakingMessageId] = useState<number | null>(
+    null,
+  );
+  const [voiceSupported] = useState(() => {
+    const speechWindow = window as SpeechWindow;
+    return Boolean(
+      speechWindow.SpeechRecognition || speechWindow.webkitSpeechRecognition,
+    );
+  });
+  const recognitionRef = useRef<SpeechRecognitionInstance | null>(null);
+  const voiceQueryRef = useRef(false);
+
+  useEffect(() => {
+    return () => {
+      recognitionRef.current?.stop();
+      window.speechSynthesis.cancel();
+    };
+  }, []);
+
+  const stopSpeaking = () => {
+    window.speechSynthesis.cancel();
+    setSpeakingMessageId(null);
+  };
+
+  const speakAnswer = (messageId: number, answer: string) => {
+    if (!window.speechSynthesis) {
+      return;
+    }
+
+    if (speakingMessageId === messageId) {
+      stopSpeaking();
+      return;
+    }
+
+    stopSpeaking();
+    const utterance = new SpeechSynthesisUtterance(answer);
+    utterance.onend = () => setSpeakingMessageId(null);
+    utterance.onerror = () => setSpeakingMessageId(null);
+    setSpeakingMessageId(messageId);
+    window.speechSynthesis.speak(utterance);
+  };
+
+  const toggleVoiceInput = () => {
+    const speechWindow = window as SpeechWindow;
+    const Recognition =
+      speechWindow.SpeechRecognition || speechWindow.webkitSpeechRecognition;
+
+    if (!Recognition) {
+      setError("Voice input is not supported in this browser.");
+      return;
+    }
+
+    if (isListening) {
+      recognitionRef.current?.stop();
+      return;
+    }
+
+    const recognition = new Recognition();
+    recognition.continuous = false;
+    recognition.interimResults = false;
+    recognition.lang = "en-US";
+    recognition.onresult = (event) => {
+      const transcript = Array.from(event.results)
+        .map((result) => result[0]?.transcript || "")
+        .join(" ")
+        .trim();
+
+      if (transcript) {
+        voiceQueryRef.current = true;
+        setQuestion(transcript);
+        setError("");
+      }
+    };
+    recognition.onerror = () => {
+      setIsListening(false);
+      setError("We could not hear that. Please try the microphone again.");
+    };
+    recognition.onend = () => {
+      recognitionRef.current = null;
+      setIsListening(false);
+    };
+
+    recognitionRef.current = recognition;
+    setError("");
+    setIsListening(true);
+    recognition.start();
+  };
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -42,6 +154,8 @@ function Chat() {
     }
 
     const messageId = Date.now();
+    const shouldSpeakResponse = voiceQueryRef.current;
+    voiceQueryRef.current = false;
     setQuestion("");
     setError("");
     setLoading(true);
@@ -60,6 +174,10 @@ function Chat() {
           message.id === messageId ? { ...message, response } : message,
         ),
       );
+
+      if (shouldSpeakResponse) {
+        speakAnswer(messageId, response.answer);
+      }
     } catch (requestError) {
       console.error("Chat request failed:", requestError);
       const message =
@@ -84,7 +202,7 @@ function Chat() {
   };
 
   return (
-    <div className="min-h-[calc(100vh-4rem)] bg-slate-50 px-4 py-8 sm:px-8">
+    <div className="chat-page min-h-[calc(100vh-4rem)] px-4 py-8 sm:px-8">
       <div className="mx-auto max-w-4xl">
         <header className="mb-8">
           <div className="flex items-start justify-between gap-4">
@@ -140,9 +258,22 @@ function Chat() {
                       </p>
 
                       <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-200 pt-4">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            speakAnswer(message.id, message.response!.answer)
+                          }
+                          className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100"
+                        >
+                          {speakingMessageId === message.id
+                            ? "Stop speaking"
+                            : "Read aloud"}
+                        </button>
                         <select
                           value={exportFormat}
-                          onChange={(event) => setExportFormat(event.target.value as ExportFormat)}
+                          onChange={(event) =>
+                            setExportFormat(event.target.value as ExportFormat)
+                          }
                           className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs text-slate-700"
                           aria-label="Export format"
                         >
@@ -153,7 +284,13 @@ function Chat() {
                         </select>
                         <button
                           type="button"
-                          onClick={() => downloadExport(message.question, message.response!.answer, exportFormat)}
+                          onClick={() =>
+                            downloadExport(
+                              message.question,
+                              message.response!.answer,
+                              exportFormat,
+                            )
+                          }
                           className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100"
                         >
                           Export answer
@@ -218,6 +355,23 @@ function Chat() {
                 className="min-w-0 flex-1 rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 disabled:cursor-not-allowed disabled:bg-slate-100"
               />
               <button
+                type="button"
+                onClick={toggleVoiceInput}
+                disabled={loading || !voiceSupported}
+                title={
+                  voiceSupported
+                    ? "Use voice input"
+                    : "Voice input is not supported in this browser"
+                }
+                className={`rounded-xl border px-4 py-3 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 ${
+                  isListening
+                    ? "border-red-300 bg-red-50 text-red-700 hover:bg-red-100"
+                    : "border-slate-300 bg-white text-slate-700 hover:bg-slate-100"
+                }`}
+              >
+                {isListening ? "Stop listening" : "Voice input"}
+              </button>
+              <button
                 type="submit"
                 disabled={loading || !question.trim()}
                 className="rounded-xl bg-indigo-600 px-6 py-3 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:bg-slate-300"
@@ -225,6 +379,13 @@ function Chat() {
                 {loading ? "Asking..." : "Ask"}
               </button>
             </form>
+            <p className="mt-2 text-xs text-slate-500">
+              {isListening
+                ? "Listening... ask your question, then submit the transcript."
+                : voiceSupported
+                  ? "Use voice input to dictate a question, or read any answer aloud."
+                  : "Voice input is unavailable in this browser; text chat remains available."}
+            </p>
             {error && <p className="mt-3 text-xs text-red-600">{error}</p>}
           </div>
         </section>

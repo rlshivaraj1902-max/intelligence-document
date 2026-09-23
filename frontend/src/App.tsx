@@ -8,7 +8,7 @@ import Sidebar from "./components/sidebar";
 function App() {
   return (
     <BrowserRouter>
-      <div className="min-h-screen bg-gray-50">
+      <div className="app-shell min-h-screen">
         <Navbar />
 
         <div className="flex">

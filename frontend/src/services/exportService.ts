@@ -7,9 +7,13 @@ export const downloadExport = async (
   content: string,
   format: ExportFormat,
 ) => {
-  const response = await api.post("/api/export", { title, content, format }, {
-    responseType: "blob",
-  });
+  const response = await api.post(
+    "/api/export",
+    { title, content, format },
+    {
+      responseType: "blob",
+    },
+  );
   const url = URL.createObjectURL(response.data);
   const link = document.createElement("a");
   link.href = url;

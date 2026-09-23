@@ -1,37 +1,61 @@
-import { Link } from "react-router-dom";
+import { NavLink } from "react-router-dom";
 
 function Sidebar() {
   return (
-    <aside className="w-64 min-h-[calc(100vh-4rem)] border-r bg-white p-4">
-      <nav className="space-y-2">
-        <Link
+    <aside className="sidebar">
+      <div className="sidebar-intro">
+        <span className="eyebrow">Workspace</span>
+        <p>Make every page of knowledge useful.</p>
+      </div>
+      <nav className="sidebar-nav">
+        <NavLink
           to="/"
-          className="block rounded-lg px-4 py-3 text-gray-700 hover:bg-gray-100"
+          end
+          className={({ isActive }) =>
+            `sidebar-link${isActive ? " active" : ""}`
+          }
         >
-          Dashboard
-        </Link>
+          <span className="nav-icon">⌂</span>
+          <span>Dashboard</span>
+        </NavLink>
 
-        <Link
+        <NavLink
           to="/documents"
-          className="block rounded-lg px-4 py-3 text-gray-700 hover:bg-gray-100"
+          className={({ isActive }) =>
+            `sidebar-link${isActive ? " active" : ""}`
+          }
         >
-          Documents
-        </Link>
+          <span className="nav-icon">◫</span>
+          <span>Documents</span>
+        </NavLink>
 
-        <Link
+        <NavLink
           to="/chat"
-          className="block rounded-lg px-4 py-3 text-gray-700 hover:bg-gray-100"
+          className={({ isActive }) =>
+            `sidebar-link${isActive ? " active" : ""}`
+          }
         >
-          AI Chat
-        </Link>
+          <span className="nav-icon">✦</span>
+          <span>AI Chat</span>
+        </NavLink>
 
-        <Link
+        <NavLink
           to="/settings"
-          className="block rounded-lg px-4 py-3 text-gray-700 hover:bg-gray-100"
+          className={({ isActive }) =>
+            `sidebar-link${isActive ? " active" : ""}`
+          }
         >
-          Settings
-        </Link>
+          <span className="nav-icon">⚙</span>
+          <span>Settings</span>
+        </NavLink>
       </nav>
+      <div className="sidebar-footer">
+        <span className="footer-pulse" />
+        <div>
+          <strong>All systems ready</strong>
+          <small>Semantic index online</small>
+        </div>
+      </div>
     </aside>
   );
 }
