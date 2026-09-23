@@ -13,7 +13,7 @@ from app.services.embedding_service import get_gemini_client
 load_dotenv()
 
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
-ANSWER_MODEL = os.getenv("GEMINI_ANSWER_MODEL", "gemini-2.5-flash")
+ANSWER_MODEL = os.getenv("GEMINI_ANSWER_MODEL", "gemini-3.6-flash")
 
 if GEMINI_API_KEY:
     _chat_client = genai.Client(api_key=GEMINI_API_KEY)
