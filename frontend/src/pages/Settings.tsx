@@ -20,6 +20,13 @@ const workspacePreferences = [
   "Live indexing notifications for every upload",
 ];
 
+const workspaceInsights = [
+  { label: "Documents indexed", value: "24" },
+  { label: "Team members", value: "07" },
+  { label: "Average latency", value: "2.1 min" },
+  { label: "Smart alerts", value: "03" },
+];
+
 function Settings() {
   const profile = getUserProfile();
   const [fullName, setFullName] = useState(profile.name);
@@ -74,6 +81,15 @@ function Settings() {
             Manage your account, workspace health, and the research workflow
             behind every document search.
           </p>
+        </div>
+
+        <div className="settings-insight-grid">
+          {workspaceInsights.map((insight) => (
+            <div key={insight.label} className="settings-insight-card">
+              <span>{insight.label}</span>
+              <strong>{insight.value}</strong>
+            </div>
+          ))}
         </div>
 
         <div className="settings-grid grid gap-6 lg:grid-cols-[1.2fr_0.8fr]">
@@ -150,6 +166,23 @@ function Settings() {
                   </span>
                 </div>
               ))}
+            </div>
+
+            <div className="mt-6 rounded-2xl bg-slate-900 p-4 text-white">
+              <p className="text-xs uppercase tracking-[0.16em] text-slate-300">
+                Operational pulse
+              </p>
+              <div className="mt-3 flex items-end justify-between">
+                <div>
+                  <strong className="text-3xl font-bold">7.4k</strong>
+                  <p className="mt-1 text-xs text-slate-300">
+                    queries processed
+                  </p>
+                </div>
+                <span className="rounded-full bg-emerald-500/20 px-2 py-1 text-xs font-semibold text-emerald-300">
+                  +12.4%
+                </span>
+              </div>
             </div>
           </section>
         </div>

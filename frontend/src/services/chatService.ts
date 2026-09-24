@@ -32,15 +32,3 @@ export const askDocuments = async (
 
   return response.data;
 };
-
-export const translateForSpeech = async (
-  text: string,
-  targetLanguage: string,
-): Promise<string> => {
-  const response = await api.post<{ text: string }>("/api/chat/translate", {
-    text,
-    target_language: targetLanguage,
-  });
-
-  return response.data.text;
-};

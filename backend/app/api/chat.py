@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.auth import get_current_user
 from app.models import Document
-from app.services.answer_service import generate_answer, translate_for_speech
+from app.services.answer_service import generate_answer
 from app.services.context_builder_service import build_context
 from app.services.conversation_service import (
     add_message,
@@ -35,33 +35,6 @@ class ChatResponse(BaseModel):
     answer: str
     sources: list[dict[str, Any]]
     source_count: int
-
-
-class SpeechTranslationRequest(BaseModel):
-    text: str = Field(..., min_length=1, max_length=20000)
-    target_language: str = Field(default="en-US", pattern="^(en-US|kn-IN)$")
-
-
-class SpeechTranslationResponse(BaseModel):
-    text: str
-    target_language: str
-
-
-@router.post("/translate", response_model=SpeechTranslationResponse)
-def translate_speech(
-    request: SpeechTranslationRequest,
-):
-    try:
-        translated = translate_for_speech(request.text, request.target_language)
-        return SpeechTranslationResponse(
-            text=translated,
-            target_language=request.target_language,
-        )
-    except Exception as exc:
-        raise HTTPException(
-            status_code=500,
-            detail=f"Speech translation failed: {str(exc)}",
-        ) from exc
 
 
 @router.post("/", response_model=ChatResponse)

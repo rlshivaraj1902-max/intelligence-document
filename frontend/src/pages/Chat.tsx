@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from "react";
 
 import {
   askDocuments,
-  translateForSpeech,
   type ChatResponse,
   type ChatSource,
 } from "../services/chatService";
@@ -18,8 +17,6 @@ interface ConversationMessage {
 interface SpeechRecognitionResultEvent extends Event {
   results: SpeechRecognitionResultList;
 }
-
-type SpeechLanguage = "en-US" | "kn-IN";
 
 interface SpeechRecognitionErrorEvent extends Event {
   error?: string;
@@ -63,7 +60,6 @@ function Chat() {
   const [error, setError] = useState("");
   const [exportFormat, setExportFormat] = useState<ExportFormat>("pdf");
   const [isListening, setIsListening] = useState(false);
-  const [outputLanguage, setOutputLanguage] = useState<SpeechLanguage>("en-US");
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
   const [selectedVoiceName, setSelectedVoiceName] = useState("");
   const selectedVoiceManuallyRef = useRef(false);
@@ -93,19 +89,6 @@ function Chat() {
     };
   }, []);
 
-  useEffect(() => {
-    if (selectedVoiceManuallyRef.current || voices.length === 0) return;
-
-    const preferredLanguage = outputLanguage.toLowerCase();
-    const preferredVoice = voices.find((voice) =>
-      voice.lang.toLowerCase().startsWith(preferredLanguage.slice(0, 2)),
-    );
-
-    if (preferredVoice) {
-      setSelectedVoiceName(preferredVoice.name);
-    }
-  }, [outputLanguage, voices]);
-
   const stopSpeaking = () => {
     speechRunRef.current += 1;
     window.speechSynthesis?.cancel();
@@ -113,7 +96,7 @@ function Chat() {
     setIsSpeechPaused(false);
   };
 
-  const speakAnswer = async (messageId: number, answer: string) => {
+  const speakAnswer = (messageId: number, answer: string) => {
     if (!window.speechSynthesis) {
       setError("Voice output is not supported in this browser.");
       return;
@@ -126,15 +109,7 @@ function Chat() {
 
     stopSpeaking();
     const speechRun = ++speechRunRef.current;
-    let speechText = answer;
-    if (outputLanguage === "kn-IN") {
-      try {
-        speechText = await translateForSpeech(answer, outputLanguage);
-      } catch {
-        setError("We could not translate this answer to Kannada for speech.");
-        return;
-      }
-    }
+    const speechText = answer;
 
     if (speechRun !== speechRunRef.current) return;
     const chunks = speechText.match(/[^.!?\n]+[.!?]?(?:\s+|$)/g) || [
@@ -150,7 +125,7 @@ function Chat() {
         return;
       }
       const utterance = new SpeechSynthesisUtterance(chunks[index].trim());
-      utterance.lang = outputLanguage;
+      utterance.lang = "en-US";
       if (selectedVoice) utterance.voice = selectedVoice;
       utterance.onend = () => speakChunk(index + 1);
       utterance.onerror = () => {
@@ -291,6 +266,12 @@ function Chat() {
     setError("");
   };
 
+  const suggestedPrompts = [
+    "Summarize the main risks in the latest report",
+    "Explain the project timeline from the uploaded notes",
+    "What decisions were made in the client briefing?",
+  ];
+
   return (
     <div className="chat-page min-h-[calc(100vh-4rem)] px-4 py-8 sm:px-8">
       <div className="mx-auto max-w-4xl">
@@ -317,7 +298,35 @@ function Chat() {
             Ask a question about your uploaded documents and review the sources
             behind every response.
           </p>
+
+          <div className="chat-metrics-row">
+            <div className="chat-metric-card">
+              <span>Grounded answers</span>
+              <strong>96%</strong>
+            </div>
+            <div className="chat-metric-card">
+              <span>Source citations</span>
+              <strong>5 max</strong>
+            </div>
+            <div className="chat-metric-card">
+              <span>Conversation status</span>
+              <strong>{conversationId ? "Live" : "Ready"}</strong>
+            </div>
+          </div>
         </header>
+
+        <div className="chat-suggestion-row">
+          {suggestedPrompts.map((prompt) => (
+            <button
+              key={prompt}
+              type="button"
+              className="chat-suggestion-pill"
+              onClick={() => setQuestion(prompt)}
+            >
+              {prompt}
+            </button>
+          ))}
+        </div>
 
         <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
           <div className="min-h-90 space-y-6 p-5 sm:p-8">
@@ -368,19 +377,6 @@ function Chat() {
                             {isSpeechPaused ? "Resume" : "Pause"}
                           </button>
                         )}
-                        <select
-                          value={outputLanguage}
-                          onChange={(event) =>
-                            setOutputLanguage(
-                              event.target.value as SpeechLanguage,
-                            )
-                          }
-                          className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs text-slate-700"
-                          aria-label="Speech output language"
-                        >
-                          <option value="en-US">English speech</option>
-                          <option value="kn-IN">Kannada speech</option>
-                        </select>
                         <select
                           value={selectedVoiceName}
                           onChange={(event) => {

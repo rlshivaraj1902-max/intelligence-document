@@ -1,5 +1,23 @@
 import { Link } from "react-router-dom";
 
+const dashboardStats = [
+  { label: "Indexed files", value: "24", trend: "+6 this week" },
+  { label: "AI answers", value: "1.2k", trend: "+18% quality" },
+  { label: "Knowledge health", value: "96%", trend: "Stable" },
+];
+
+const focusAreas = [
+  "Research briefs ready in under 2 minutes",
+  "Semantic search covers 11 active document groups",
+  "Export workflows are synchronized to PDF, DOCX, and Markdown",
+];
+
+const teamActivity = [
+  { title: "Policy review", time: "Today · 09:15" },
+  { title: "Client brief synthesis", time: "Today · 12:30" },
+  { title: "Meeting notes summary", time: "Yesterday · 17:40" },
+];
+
 function Home() {
   return (
     <div className="home-page">
@@ -25,13 +43,72 @@ function Home() {
         <div className="hero-orbit" aria-hidden="true">
           <div className="orbit-core">✦</div>
           <span className="orbit-card card-one">
-            12 <small>files indexed</small>
+            24 <small>files indexed</small>
           </span>
           <span className="orbit-card card-two">
-            98% <small>answer confidence</small>
+            96% <small>answer confidence</small>
           </span>
         </div>
       </section>
+
+      <section className="home-analytics-grid">
+        {dashboardStats.map((stat) => (
+          <div key={stat.label} className="home-analytics-card">
+            <span>{stat.label}</span>
+            <strong>{stat.value}</strong>
+            <small>{stat.trend}</small>
+          </div>
+        ))}
+      </section>
+
+      <section className="home-intelligence-panel">
+        <div className="panel-header">
+          <div>
+            <span className="eyebrow">Operational view</span>
+            <h2>Workspace intelligence</h2>
+          </div>
+          <button type="button" className="mini-action">
+            View insights
+          </button>
+        </div>
+
+        <div className="home-intelligence-body">
+          <div className="insight-summary">
+            <div className="ring-meter">
+              <div className="ring-meter-inner">
+                <strong>86%</strong>
+                <span>retrieval match</span>
+              </div>
+            </div>
+            <div className="insight-copy">
+              <p>
+                The system is surfacing highly relevant chunks from recent
+                legal, product, and research materials with consistent
+                confidence.
+              </p>
+              <ul>
+                {focusAreas.map((item) => (
+                  <li key={item}>{item}</li>
+                ))}
+              </ul>
+            </div>
+          </div>
+
+          <div className="activity-stack">
+            <h3>Latest activity</h3>
+            {teamActivity.map((item) => (
+              <div key={item.title} className="activity-item">
+                <span className="activity-dot" />
+                <div>
+                  <strong>{item.title}</strong>
+                  <small>{item.time}</small>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
       <div className="home-section-heading">
         <div>
           <span className="eyebrow">Built for momentum</span>

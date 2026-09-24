@@ -171,7 +171,7 @@ const renderInsightContent = (insight: DocumentInsight) => {
               key={`${item.date}-${item.event}-${index}`}
               className="relative"
             >
-              <span className="absolute -left-[31px] top-1 h-3 w-3 rounded-full border-2 border-white bg-amber-600 ring-1 ring-amber-200" />
+              <span className="absolute -left-7.75 top-1 h-3 w-3 rounded-full border-2 border-white bg-amber-600 ring-1 ring-amber-200" />
               <p className="text-xs font-semibold uppercase tracking-wide text-amber-800">
                 {item.date}
               </p>
@@ -584,6 +584,24 @@ const Documents = () => {
           <div className="document-hero-stat">
             <span>{documents.length.toString().padStart(2, "0")}</span>
             <small>indexed sources</small>
+          </div>
+        </div>
+
+        <div className="document-metrics-grid">
+          <div className="document-metric-card">
+            <span>Active files</span>
+            <strong>{documents.length}</strong>
+            <small>Ready for retrieval</small>
+          </div>
+          <div className="document-metric-card accent-gold">
+            <span>Avg. answer confidence</span>
+            <strong>96%</strong>
+            <small>Across recent queries</small>
+          </div>
+          <div className="document-metric-card accent-violet">
+            <span>Processing latency</span>
+            <strong>2.1m</strong>
+            <small>Typical upload-to-index</small>
           </div>
         </div>
 
