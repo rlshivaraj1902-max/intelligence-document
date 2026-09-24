@@ -1,5 +1,5 @@
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import Home from "./pages/home";
 import Documents from "./pages/Documents";
 import Chat from "./pages/Chat";
@@ -7,13 +7,36 @@ import Settings from "./pages/Settings";
 import Navbar from "./components/navbar";
 import Sidebar from "./components/sidebar";
 import Auth from "./pages/Auth";
-import { getToken } from "./services/authService";
+import {
+  clearUserSession,
+  fetchCurrentUserProfile,
+  getToken,
+  logout,
+} from "./services/authService";
 
 function ProtectedRoute({ children }: { children: ReactNode }) {
   return getToken() ? children : <Navigate to="/auth" replace />;
 }
 
 function App() {
+  useEffect(() => {
+    const syncUserSession = async () => {
+      if (!getToken()) {
+        clearUserSession();
+        return;
+      }
+
+      try {
+        await fetchCurrentUserProfile();
+      } catch {
+        logout();
+        window.location.href = "/auth";
+      }
+    };
+
+    syncUserSession();
+  }, []);
+
   return (
     <BrowserRouter>
       <div className="app-shell min-h-screen">

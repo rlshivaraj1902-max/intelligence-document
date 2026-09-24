@@ -1,8 +1,15 @@
-import { Link, NavLink } from "react-router-dom";
-import { getUserProfile } from "../services/authService";
+import { Link, NavLink, useNavigate } from "react-router-dom";
+import { getToken, getUserProfile, logout } from "../services/authService";
 
 function Navbar() {
+  const navigate = useNavigate();
   const profile = getUserProfile();
+  const isAuthenticated = !!getToken();
+
+  const handleSignOut = () => {
+    logout();
+    navigate("/auth");
+  };
 
   return (
     <header className="topbar">
@@ -16,15 +23,27 @@ function Navbar() {
           <span className="status-dot" /> Live AI workspace
         </NavLink>
 
-        <div className="topbar-profile" title={`${profile.name} · ${profile.role}`}>
-          <div className="topbar-profile-avatar">{profile.name.slice(0, 2).toUpperCase()}</div>
-          <div className="topbar-profile-meta">
-            <strong>{profile.name}</strong>
-            <span>{profile.workspace}</span>
-          </div>
-        </div>
+        {isAuthenticated ? (
+          <>
+            <div className="topbar-profile" title={profile.name}>
+              <div className="topbar-profile-avatar">
+                {profile.name.slice(0, 2).toUpperCase()}
+              </div>
+              <div className="topbar-profile-meta">
+                <strong>{profile.name}</strong>
+                <span>{profile.workspace}</span>
+              </div>
+            </div>
 
-        <button className="topbar-help">Help</button>
+            <button onClick={handleSignOut} className="topbar-help">
+              Sign out
+            </button>
+          </>
+        ) : (
+          <Link to="/auth" className="topbar-signin">
+            Sign in
+          </Link>
+        )}
       </div>
     </header>
   );

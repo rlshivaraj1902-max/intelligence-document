@@ -40,6 +40,9 @@ def ensure_auth_schema() -> None:
         connection.execute(
             text("ALTER TABLE users ADD COLUMN IF NOT EXISTS role VARCHAR(30) NOT NULL DEFAULT 'user'")
         )
+        connection.execute(
+            text("ALTER TABLE users ADD COLUMN IF NOT EXISTS full_name VARCHAR(255) NOT NULL DEFAULT 'User'")
+        )
 
 def get_db():
     db = SessionLocal()

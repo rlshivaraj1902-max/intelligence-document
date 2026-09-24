@@ -73,7 +73,8 @@ a {
   gap: 24px;
 }
 .topbar-link,
-.topbar-help {
+.topbar-help,
+.topbar-signin {
   color: var(--muted);
   font-size: 12px;
   font-weight: 700;
@@ -82,6 +83,18 @@ a {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+.topbar-signin {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 38px;
+  padding: 0 18px;
+  border-radius: 999px;
+  border: 1px solid rgba(33, 44, 74, 0.12);
+  background: linear-gradient(135deg, #f7f3e8 0%, #edf3ff 100%);
+  color: #1d2a4a;
+  box-shadow: 0 10px 20px rgba(42, 74, 120, 0.1);
 }
 .topbar-profile {
   display: flex;
@@ -508,19 +521,25 @@ a {
 .semantic-panel {
   position: relative;
   overflow: hidden;
-  border: 0 !important;
-  background: linear-gradient(135deg, #171c2c 0%, #273050 30%, #3f4fa1 100%) !important;
+  border: 1px solid rgba(122, 138, 191, 0.22) !important;
+  background: linear-gradient(
+    135deg,
+    #fffaf1 0%,
+    #f5f1df 26%,
+    #eaf2ff 58%,
+    #dfe9ff 100%
+  ) !important;
   box-shadow:
-    0 18px 36px rgba(24, 32, 67, 0.25),
-    0 8px 0 rgba(169, 226, 211, 0.75),
-    inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
+    0 18px 36px rgba(76, 103, 165, 0.14),
+    0 8px 0 rgba(133, 171, 255, 0.75),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9) !important;
 }
 .semantic-panel::after {
   content: "↗";
   position: absolute;
   top: 18px;
   right: 24px;
-  color: rgba(169, 226, 211, 0.9);
+  color: rgba(61, 89, 185, 0.6);
   font-size: 42px;
   font-weight: 300;
 }
@@ -528,23 +547,28 @@ a {
 .semantic-panel p,
 .semantic-panel label,
 .semantic-panel .text-gray-600 {
-  color: #fff;
+  color: #25345f;
 }
 .semantic-panel input {
-  border-color: rgba(255, 255, 255, 0.22);
-  background: rgba(255, 255, 255, 0.96);
+  border-color: rgba(62, 80, 136, 0.18);
+  background: rgba(255, 255, 255, 0.94);
 }
 .semantic-panel > form button[type="submit"] {
-  background: linear-gradient(135deg, #ff7f5c 0%, #f36f5f 100%);
+  background: linear-gradient(135deg, #2a5bd7 0%, #4d7cf5 100%);
 }
 .semantic-panel > form button[type="submit"]:hover {
-  background: linear-gradient(135deg, #ff9077 0%, #ff7a63 100%);
+  background: linear-gradient(135deg, #234dc7 0%, #3e6de8 100%);
 }
 .hybrid-panel {
   position: relative;
   overflow: hidden;
   border: 0 !important;
-  background: linear-gradient(135deg, #fff6ed 0%, #e9f6f7 48%, #f1ecff 100%) !important;
+  background: linear-gradient(
+    135deg,
+    #fff6ed 0%,
+    #e9f6f7 48%,
+    #f1ecff 100%
+  ) !important;
   box-shadow:
     0 16px 32px rgba(102, 93, 160, 0.12),
     0 8px 0 rgba(213, 201, 244, 0.85),
@@ -574,7 +598,9 @@ a {
 .upload-panel {
   border-color: rgba(34, 35, 38, 0.1) !important;
   background: linear-gradient(135deg, #fffaf3 0%, #eff7ff 100%) !important;
-  box-shadow: 0 16px 28px rgba(129, 124, 214, 0.12), 0 8px 0 rgba(153, 196, 255, 0.7) !important;
+  box-shadow:
+    0 16px 28px rgba(129, 124, 214, 0.12),
+    0 8px 0 rgba(153, 196, 255, 0.7) !important;
 }
 .upload-panel input[type="file"] {
   border: 1px dashed rgba(34, 35, 38, 0.25);
@@ -600,7 +626,11 @@ a {
   width: 180px;
   height: 180px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(169, 226, 211, 0.28), transparent 70%);
+  background: radial-gradient(
+    circle,
+    rgba(169, 226, 211, 0.28),
+    transparent 70%
+  );
   pointer-events: none;
 }
 .settings-grid {

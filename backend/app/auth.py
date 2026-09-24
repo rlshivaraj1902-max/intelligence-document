@@ -30,7 +30,7 @@ def verify_password(password: str, password_hash: str) -> bool:
 def create_access_token(user: User) -> str:
     expires_at = datetime.now(timezone.utc) + timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
     return jwt.encode(
-        {"sub": str(user.id), "role": user.role, "exp": expires_at},
+        {"sub": str(user.id), "role": user.role, "full_name": user.full_name, "exp": expires_at},
         SECRET_KEY,
         algorithm=ALGORITHM,
     )

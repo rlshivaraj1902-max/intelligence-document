@@ -2,6 +2,7 @@ import json
 from typing import Any, Literal
 
 from google.genai import types
+from google.genai.errors import ClientError, ServerError
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -127,13 +128,17 @@ def generate_document_insight(
 
     response = None
     for model in GEMINI_GENERATION_MODELS:
-        response = get_gemini_client().models.generate_content(
-            model=model,
-            contents=prompt,
-            config=types.GenerateContentConfig(**config_kwargs),
-        )
-        if getattr(response, "text", None):
-            break
+        try:
+            response = get_gemini_client().models.generate_content(
+                model=model,
+                contents=prompt,
+                config=types.GenerateContentConfig(**config_kwargs),
+            )
+            if getattr(response, "text", None):
+                break
+        except (ClientError, ServerError):
+            if model == GEMINI_GENERATION_MODELS[-1]:
+                raise
 
     content = getattr(response, "text", "") if response else ""
     if not content or not content.strip():

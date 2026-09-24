@@ -7,6 +7,7 @@ import { login, register } from "../services/authService";
 function Auth() {
   const navigate = useNavigate();
   const [mode, setMode] = useState<"login" | "register">("login");
+  const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -17,10 +18,11 @@ function Auth() {
     setError("");
     setLoading(true);
     try {
-      if (mode === "login") await login({ email, password });
-      else {
-        await register({ email, password });
+      if (mode === "login") {
         await login({ email, password });
+      } else {
+        await register({ full_name: fullName, email, password });
+        await login({ email, password, full_name: fullName });
       }
       navigate("/documents");
     } catch (requestError: any) {
@@ -42,6 +44,21 @@ function Auth() {
         <h1 className="mb-6 text-3xl font-semibold text-gray-900">
           {mode === "login" ? "Sign in" : "Create your account"}
         </h1>
+
+        {mode === "register" && (
+          <label className="mb-4 block text-sm font-medium text-gray-700">
+            Full name
+            <input
+              value={fullName}
+              onChange={(event) => setFullName(event.target.value)}
+              type="text"
+              required
+              className="mt-2 w-full rounded-lg border border-gray-300 px-3 py-2"
+              placeholder="Jane Smith"
+            />
+          </label>
+        )}
+
         <label className="mb-4 block text-sm font-medium text-gray-700">
           Email
           <input
@@ -76,7 +93,10 @@ function Auth() {
         </button>
         <button
           type="button"
-          onClick={() => setMode(mode === "login" ? "register" : "login")}
+          onClick={() => {
+            setMode(mode === "login" ? "register" : "login");
+            setError("");
+          }}
           className="mt-4 w-full text-sm text-gray-600 underline"
         >
           {mode === "login"

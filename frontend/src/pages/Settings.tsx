@@ -1,21 +1,65 @@
-import { getUserProfile } from "../services/authService";
+import { useEffect, useState } from "react";
+
+import {
+  fetchCurrentUserProfile,
+  getUserProfile,
+  updateUserProfile,
+} from "../services/authService";
 
 const settingsHighlights = [
   { label: "Workspace", value: "Document Intelligence" },
   { label: "Storage", value: "1.8 TB active index" },
-  { label: "AI model", value: "Gemini 2.5 Pro" },
+  { label: "AI model", value: "Gemini 3.6" },
   { label: "Sync status", value: "Healthy" },
 ];
 
-const preferences = [
+const workspacePreferences = [
   "Semantic search enabled across all indexed files",
-  "Hybrid search tuned for contextual retrieval",
-  "Document export ready for PDF, DOCX, and Markdown",
-  "Notifications enabled for upload and index completion",
+  "Hybrid retrieval tuned for contextual answers",
+  "Secure export for PDF, DOCX, and Markdown",
+  "Live indexing notifications for every upload",
 ];
 
 function Settings() {
   const profile = getUserProfile();
+  const [fullName, setFullName] = useState(profile.name);
+  const [saving, setSaving] = useState(false);
+  const [saveMessage, setSaveMessage] = useState("");
+
+  useEffect(() => {
+    const hydrateProfile = async () => {
+      try {
+        const profileFromApi = await fetchCurrentUserProfile();
+        setFullName(profileFromApi.full_name || profile.name);
+      } catch {
+        setSaveMessage("Unable to load the latest profile details.");
+      }
+    };
+
+    hydrateProfile();
+  }, [profile.name]);
+
+  const initials = fullName
+    .split(" ")
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? "")
+    .join("") || "DU";
+
+  const handleSave = async () => {
+    setSaving(true);
+    setSaveMessage("");
+
+    try {
+      const updatedProfile = await updateUserProfile(fullName);
+      setFullName(updatedProfile.full_name || fullName);
+      setSaveMessage("Profile updated successfully.");
+    } catch (error: any) {
+      setSaveMessage(error.response?.data?.detail ?? "Unable to update profile.");
+    } finally {
+      setSaving(false);
+    }
+  };
 
   return (
     <div className="settings-page min-h-screen p-6">
@@ -24,8 +68,7 @@ function Settings() {
           <p className="eyebrow">Workspace controls</p>
           <h1 className="mt-2 text-4xl font-bold text-gray-900">Settings</h1>
           <p className="mt-2 max-w-2xl text-sm text-gray-600">
-            Manage your account, workspace preferences, and the AI knowledge
-            setup behind every document search.
+            Manage your account, workspace health, and the research workflow behind every document search.
           </p>
         </div>
 
@@ -38,29 +81,30 @@ function Settings() {
                   Profile information
                 </h2>
               </div>
-              <div className="settings-avatar">AM</div>
+              <div className="settings-avatar">{initials}</div>
             </div>
 
-            <div className="grid gap-4 md:grid-cols-2">
+            <div className="space-y-4">
+              <label className="block text-sm font-medium text-gray-700">
+                Full name
+                <input
+                  value={fullName}
+                  onChange={(event) => setFullName(event.target.value)}
+                  type="text"
+                  className="mt-2 w-full rounded-xl border border-gray-300 bg-gray-50 px-3 py-2.5 text-gray-900 outline-none ring-0 transition focus:border-indigo-400 focus:bg-white"
+                />
+              </label>
+
               <div className="rounded-xl bg-gray-50 p-4">
                 <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">
-                  Full name
+                  Workspace
                 </p>
                 <p className="mt-2 text-lg font-semibold text-gray-900">
-                  {profile.name}
+                  {profile.workspace}
                 </p>
               </div>
 
               <div className="rounded-xl bg-gray-50 p-4">
-                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">
-                  Role
-                </p>
-                <p className="mt-2 text-lg font-semibold text-gray-900">
-                  {profile.role}
-                </p>
-              </div>
-
-              <div className="rounded-xl bg-gray-50 p-4 md:col-span-2">
                 <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">
                   Email address
                 </p>
@@ -68,6 +112,19 @@ function Settings() {
                   {profile.email}
                 </p>
               </div>
+
+              <button
+                type="button"
+                onClick={handleSave}
+                disabled={saving || !fullName.trim()}
+                className="rounded-xl bg-indigo-600 px-4 py-2.5 font-semibold text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {saving ? "Saving..." : "Save changes"}
+              </button>
+
+              {saveMessage && (
+                <p className="text-sm text-gray-600">{saveMessage}</p>
+              )}
             </div>
           </section>
 
@@ -96,7 +153,7 @@ function Settings() {
         <section className="settings-card mt-6 rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
           <p className="eyebrow">Preferences</p>
           <h2 className="mt-2 text-xl font-semibold text-gray-900">
-            Knowledge settings
+            Workflow preferences
           </h2>
 
           <div className="mt-5 grid gap-4 md:grid-cols-2">
@@ -105,7 +162,7 @@ function Settings() {
                 Retrieval preferences
               </h3>
               <ul className="mt-3 space-y-2 text-sm text-gray-600">
-                {preferences.map((preference) => (
+                {workspacePreferences.map((preference) => (
                   <li key={preference} className="flex gap-2">
                     <span className="mt-1 h-2 w-2 rounded-full bg-emerald-500" />
                     <span>{preference}</span>
@@ -120,8 +177,8 @@ function Settings() {
               </h3>
               <ul className="mt-3 space-y-2 text-sm text-gray-600">
                 <li>2-step verification enabled</li>
-                <li>Permission level: Workspace admin</li>
-                <li>Last backup: 08 minutes ago</li>
+                <li>Session status: Secure and active</li>
+                <li>Last sync: 08 minutes ago</li>
                 <li>Audit log synced to every document update</li>
               </ul>
             </div>
