@@ -39,12 +39,13 @@ function Settings() {
     hydrateProfile();
   }, [profile.name]);
 
-  const initials = fullName
-    .split(" ")
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() ?? "")
-    .join("") || "DU";
+  const initials =
+    fullName
+      .split(" ")
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part) => part[0]?.toUpperCase() ?? "")
+      .join("") || "DU";
 
   const handleSave = async () => {
     setSaving(true);
@@ -55,7 +56,9 @@ function Settings() {
       setFullName(updatedProfile.full_name || fullName);
       setSaveMessage("Profile updated successfully.");
     } catch (error: any) {
-      setSaveMessage(error.response?.data?.detail ?? "Unable to update profile.");
+      setSaveMessage(
+        error.response?.data?.detail ?? "Unable to update profile.",
+      );
     } finally {
       setSaving(false);
     }
@@ -68,7 +71,8 @@ function Settings() {
           <p className="eyebrow">Workspace controls</p>
           <h1 className="mt-2 text-4xl font-bold text-gray-900">Settings</h1>
           <p className="mt-2 max-w-2xl text-sm text-gray-600">
-            Manage your account, workspace health, and the research workflow behind every document search.
+            Manage your account, workspace health, and the research workflow
+            behind every document search.
           </p>
         </div>
 

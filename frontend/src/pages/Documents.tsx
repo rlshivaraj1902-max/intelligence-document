@@ -377,7 +377,21 @@ const Documents = () => {
     } catch (err) {
       console.error(err);
 
-      setError("Document upload failed. Please check the backend.");
+      const requestError = err as {
+        message?: string;
+        response?: {
+          status?: number;
+          data?: { detail?: string };
+        };
+      };
+      const detail = requestError.response?.data?.detail;
+      const status = requestError.response?.status;
+      setError(
+        detail ||
+          (status
+            ? `Document upload failed (HTTP ${status}).`
+            : `Document upload failed: ${requestError.message || "backend unavailable or request timed out."}`),
+      );
     } finally {
       setLoading(false);
     }
@@ -475,9 +489,11 @@ const Documents = () => {
       setInsight(result);
     } catch (err) {
       console.error("Document insight generation failed:", err);
-      const detail = (err as {
-        response?: { data?: { detail?: string } };
-      }).response?.data?.detail;
+      const detail = (
+        err as {
+          response?: { data?: { detail?: string } };
+        }
+      ).response?.data?.detail;
       setError(detail || "Could not generate this document insight.");
     } finally {
       setInsightLoading(false);
@@ -619,8 +635,8 @@ const Documents = () => {
               Generate document insight
             </h2>
             <p className="mt-1 text-sm text-gray-600">
-              Select a document below, then generate a grounded explanation
-              from its indexed chunks.
+              Select a document below, then generate a grounded explanation from
+              its indexed chunks.
             </p>
           </div>
 

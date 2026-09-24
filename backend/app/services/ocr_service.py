@@ -1,5 +1,7 @@
 from io import BytesIO
+import os
 from pathlib import Path
+import shutil
 from typing import Any
 
 import pymupdf
@@ -19,7 +21,24 @@ from PIL import Image
 #     r"C:\Program Files\Tesseract-OCR\tesseract.exe"
 # )
 
-TESSERACT_PATH = None
+_configured_tesseract_path = os.getenv("TESSERACT_PATH")
+_common_tesseract_paths = (
+    Path(r"C:\Program Files\Tesseract-OCR\tesseract.exe"),
+    Path(r"C:\Program Files (x86)\Tesseract-OCR\tesseract.exe"),
+)
+
+TESSERACT_PATH = (
+    _configured_tesseract_path
+    or shutil.which("tesseract")
+    or next(
+        (
+            str(path)
+            for path in _common_tesseract_paths
+            if path.is_file()
+        ),
+        None,
+    )
+)
 
 if TESSERACT_PATH:
     pytesseract.pytesseract.tesseract_cmd = TESSERACT_PATH

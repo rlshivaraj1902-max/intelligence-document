@@ -26,7 +26,11 @@ export const getUserProfile = () => ({
   role: "user",
 });
 
-export const persistUserSession = (email: string, fullName?: string, role?: string) => {
+export const persistUserSession = (
+  email: string,
+  fullName?: string,
+  role?: string,
+) => {
   localStorage.setItem(USER_EMAIL_KEY, email);
   if (fullName?.trim()) {
     localStorage.setItem(USER_NAME_KEY, fullName.trim());
@@ -43,9 +47,11 @@ export const clearUserSession = () => {
 };
 
 export const fetchCurrentUserProfile = async () => {
-  const response = await api.get<{ full_name: string; email: string; role?: string }>(
-    "/api/auth/me",
-  );
+  const response = await api.get<{
+    full_name: string;
+    email: string;
+    role?: string;
+  }>("/api/auth/me");
 
   persistUserSession(
     response.data.email,
@@ -57,39 +63,60 @@ export const fetchCurrentUserProfile = async () => {
 };
 
 export const updateUserProfile = async (fullName: string) => {
-  const response = await api.patch<{ full_name: string; email: string; role?: string }>(
-    "/api/auth/me",
-    { full_name: fullName.trim() },
-  );
+  const response = await api.patch<{
+    full_name: string;
+    email: string;
+    role?: string;
+  }>("/api/auth/me", { full_name: fullName.trim() });
 
-  persistUserSession(response.data.email, response.data.full_name, response.data.role ?? "user");
+  persistUserSession(
+    response.data.email,
+    response.data.full_name,
+    response.data.role ?? "user",
+  );
   return response.data;
 };
 
 export const register = async (credentials: Credentials) => {
   const response = await api.post("/api/auth/register", credentials);
-  persistUserSession(credentials.email, credentials.full_name ?? response.data?.full_name);
+  persistUserSession(
+    credentials.email,
+    credentials.full_name ?? response.data?.full_name,
+  );
   return response.data;
 };
 
 export const login = async (credentials: Credentials) => {
+  const formData = new URLSearchParams();
+  formData.set("username", credentials.email);
+  formData.set("password", credentials.password);
+
   const response = await api.post<{ access_token: string }>(
     "/api/auth/login",
-    credentials,
+    formData,
+    {
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    },
   );
   localStorage.setItem(TOKEN_KEY, response.data.access_token);
 
   try {
-    const profileResponse = await api.get<{ full_name?: string; email: string; role?: string }>(
-      "/api/auth/me",
-    );
+    const profileResponse = await api.get<{
+      full_name?: string;
+      email: string;
+      role?: string;
+    }>("/api/auth/me");
     persistUserSession(
       profileResponse.data.email,
       profileResponse.data.full_name ?? credentials.email,
       profileResponse.data.role ?? "user",
     );
   } catch {
-    persistUserSession(credentials.email, credentials.full_name ?? getUserName(), "user");
+    persistUserSession(
+      credentials.email,
+      credentials.full_name ?? getUserName(),
+      "user",
+    );
   }
 
   return response.data;
