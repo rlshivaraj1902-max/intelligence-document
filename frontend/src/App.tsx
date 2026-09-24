@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import Home from "./pages/home";
 import Documents from "./pages/Documents";
 import Chat from "./pages/Chat";
+import Settings from "./pages/Settings";
 import Navbar from "./components/navbar";
 import Sidebar from "./components/sidebar";
 import Auth from "./pages/Auth";
@@ -38,6 +39,14 @@ function App() {
                 element={
                   <ProtectedRoute>
                     <Chat />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/settings"
+                element={
+                  <ProtectedRoute>
+                    <Settings />
                   </ProtectedRoute>
                 }
               />

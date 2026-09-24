@@ -83,6 +83,41 @@ a {
   align-items: center;
   gap: 8px;
 }
+.topbar-profile {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  border: 1px solid rgba(34, 35, 38, 0.08);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.56);
+  box-shadow: 0 10px 20px rgba(18, 22, 29, 0.06);
+}
+.topbar-profile-avatar {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #2a2f69 0%, #4e5dd5 50%, #89d8c2 100%);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+.topbar-profile-meta {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+}
+.topbar-profile-meta strong {
+  font-size: 12px;
+  color: #1f2430;
+}
+.topbar-profile-meta span {
+  font-size: 10px;
+  color: #726d66;
+}
 .status-dot,
 .footer-pulse {
   width: 7px;
@@ -474,15 +509,18 @@ a {
   position: relative;
   overflow: hidden;
   border: 0 !important;
-  background: var(--ink) !important;
-  box-shadow: 12px 14px 0 rgba(169, 226, 211, 0.8) !important;
+  background: linear-gradient(135deg, #171c2c 0%, #273050 30%, #3f4fa1 100%) !important;
+  box-shadow:
+    0 18px 36px rgba(24, 32, 67, 0.25),
+    0 8px 0 rgba(169, 226, 211, 0.75),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
 }
 .semantic-panel::after {
   content: "↗";
   position: absolute;
   top: 18px;
   right: 24px;
-  color: var(--aqua);
+  color: rgba(169, 226, 211, 0.9);
   font-size: 42px;
   font-weight: 300;
 }
@@ -497,25 +535,89 @@ a {
   background: rgba(255, 255, 255, 0.96);
 }
 .semantic-panel > form button[type="submit"] {
-  background: var(--coral);
+  background: linear-gradient(135deg, #ff7f5c 0%, #f36f5f 100%);
 }
 .semantic-panel > form button[type="submit"]:hover {
-  background: #ff8977;
+  background: linear-gradient(135deg, #ff9077 0%, #ff7a63 100%);
+}
+.hybrid-panel {
+  position: relative;
+  overflow: hidden;
+  border: 0 !important;
+  background: linear-gradient(135deg, #fff6ed 0%, #e9f6f7 48%, #f1ecff 100%) !important;
+  box-shadow:
+    0 16px 32px rgba(102, 93, 160, 0.12),
+    0 8px 0 rgba(213, 201, 244, 0.85),
+    inset 0 1px 0 rgba(255, 255, 255, 0.8) !important;
+}
+.hybrid-panel .hybrid-form button[type="submit"] {
+  background: linear-gradient(135deg, #1d5d64 0%, #2a7f7f 100%);
+}
+.hybrid-panel .hybrid-form button[type="submit"]:hover {
+  background: linear-gradient(135deg, #246d72 0%, #2f8f8d 100%);
+}
+.hybrid-panel .hybrid-form button[type="button"] {
+  border-color: rgba(31, 95, 104, 0.18);
+  color: #1d5d64;
+}
+.hybrid-panel .hybrid-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.hybrid-panel .hybrid-form input {
+  flex: 1;
+  min-width: 180px;
+  border-color: rgba(25, 52, 74, 0.15);
+  background: rgba(255, 255, 255, 0.88);
 }
 .upload-panel {
   border-color: rgba(34, 35, 38, 0.1) !important;
-  background: #fffaf3 !important;
-  box-shadow: 8px 8px 0 rgba(213, 201, 244, 0.55) !important;
+  background: linear-gradient(135deg, #fffaf3 0%, #eff7ff 100%) !important;
+  box-shadow: 0 16px 28px rgba(129, 124, 214, 0.12), 0 8px 0 rgba(153, 196, 255, 0.7) !important;
 }
 .upload-panel input[type="file"] {
   border: 1px dashed rgba(34, 35, 38, 0.25);
   background: rgba(255, 255, 255, 0.7);
 }
 .upload-panel button:first-of-type {
-  background: var(--ink);
+  background: linear-gradient(135deg, #1a1d24 0%, #2f3951 100%);
 }
 .upload-panel button:first-of-type:hover {
-  background: var(--coral);
+  background: linear-gradient(135deg, #3d4fa7 0%, #5d6ef0 100%);
+}
+.settings-page {
+  animation: page-in 0.6s ease both;
+}
+.settings-card {
+  position: relative;
+  overflow: hidden;
+}
+.settings-card::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 180px;
+  height: 180px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(169, 226, 211, 0.28), transparent 70%);
+  pointer-events: none;
+}
+.settings-grid {
+  position: relative;
+  z-index: 1;
+}
+.settings-avatar {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #1c2343 0%, #4957cf 100%);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
 }
 .chat-page {
   position: relative;

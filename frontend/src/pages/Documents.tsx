@@ -220,6 +220,8 @@ const Documents = () => {
 
   const [searchQuery, setSearchQuery] = useState("");
 
+  const [hybridQuery, setHybridQuery] = useState("");
+
   const [selectedDocumentIds, setSelectedDocumentIds] = useState<number[]>([]);
 
   const [searchResults, setSearchResults] = useState<SearchResult[]>([]);
@@ -381,12 +383,10 @@ const Documents = () => {
     }
   };
 
-  const handleSearch = async (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
+  const runSearch = async (query: string) => {
+    const trimmedQuery = query.trim();
 
-    const query = searchQuery.trim();
-
-    if (!query) {
+    if (!trimmedQuery) {
       setError("Enter a search query first.");
       return;
     }
@@ -397,7 +397,7 @@ const Documents = () => {
       setError("");
 
       const data = await searchDocuments(
-        query,
+        trimmedQuery,
         5,
         selectedDocumentIds.length > 0 ? selectedDocumentIds : undefined,
       );
@@ -416,12 +416,30 @@ const Documents = () => {
     }
   };
 
+  const handleSearch = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    await runSearch(searchQuery);
+  };
+
+  const handleHybridSearch = async (
+    event: React.FormEvent<HTMLFormElement>,
+  ) => {
+    event.preventDefault();
+    setSearchQuery(hybridQuery);
+    await runSearch(hybridQuery);
+  };
+
   const clearSearch = () => {
     setSearchQuery("");
+    setHybridQuery("");
     setSearchSubmitted(false);
     setSearchAnswer("");
     setSearchSources([]);
     setSearchResults([]);
+  };
+
+  const clearHybridSearch = () => {
+    setHybridQuery("");
   };
 
   const clearUpload = () => {
@@ -550,6 +568,47 @@ const Documents = () => {
           </div>
         </div>
 
+        <div className="upload-panel mb-8 rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
+          <div className="mb-4">
+            <p className="eyebrow">Add to the index</p>
+            <h2 className="mt-1 text-xl font-semibold text-gray-900">
+              Upload Document
+            </h2>
+          </div>
+
+          <div className="flex flex-col gap-4 md:flex-row md:items-center">
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".pdf,.docx,.pptx,.txt"
+              onChange={handleFileChange}
+              className="block w-full rounded-lg border border-gray-300 bg-white p-2 text-sm text-gray-700"
+            />
+
+            <button
+              onClick={handleUpload}
+              disabled={loading || !selectedFile}
+              className="rounded-lg bg-blue-600 px-6 py-2.5 font-medium text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-gray-400"
+            >
+              {loading ? "Processing..." : "Upload"}
+            </button>
+            <button
+              type="button"
+              onClick={clearUpload}
+              disabled={!selectedFile && !successMessage && !error}
+              className="rounded-lg border border-gray-300 px-6 py-2.5 font-medium text-gray-700 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              Clear
+            </button>
+          </div>
+
+          {selectedFile && (
+            <div className="mt-3 text-sm text-gray-600">
+              Selected: <span className="font-medium">{selectedFile.name}</span>
+            </div>
+          )}
+        </div>
+
         <div className="semantic-panel mb-8 rounded-xl border border-indigo-200 bg-indigo-50 p-6 shadow-sm">
           <div className="mb-4">
             <h2 className="text-xl font-semibold text-gray-900">
@@ -652,8 +711,7 @@ const Documents = () => {
                           className="rounded-lg border border-gray-200 bg-white px-4 py-3 text-sm"
                         >
                           <span className="font-semibold text-gray-900">
-                            [Source {source.citation}]{" "}
-                            {source.filename || "Unknown document"}
+                            [Source {source.citation}] {source.filename || "Unknown document"}
                           </span>
                           <span className="ml-2 text-gray-500">
                             {source.section_title || "Untitled section"}
@@ -677,8 +735,7 @@ const Documents = () => {
                         >
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <div className="text-sm font-semibold text-gray-900">
-                              #{index + 1}{" "}
-                              {result.section_title || "Untitled section"}
+                              #{index + 1} {result.section_title || "Untitled section"}
                             </div>
                             <span className="text-xs font-semibold text-indigo-700">
                               {(result.similarity * 100).toFixed(1)}% match
@@ -697,6 +754,47 @@ const Documents = () => {
           )}
         </div>
 
+        <div className="hybrid-panel mb-8 rounded-xl border border-violet-200 bg-violet-50 p-6 shadow-sm">
+          <div className="mb-4">
+            <p className="eyebrow">Blended retrieval</p>
+            <h2 className="text-xl font-semibold text-gray-900">
+              Hybrid Search
+            </h2>
+            <p className="mt-1 text-sm text-gray-600">
+              Combine semantic depth with focused document filtering for richer answers.
+            </p>
+          </div>
+
+          <form
+            onSubmit={(event) => handleHybridSearch(event)}
+            className="hybrid-form"
+          >
+            <input
+              value={hybridQuery}
+              onChange={(event) => setHybridQuery(event.target.value)}
+              placeholder="Search across your best semantic matches"
+              className="rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm text-gray-900 outline-none focus:border-violet-500 focus:ring-2 focus:ring-violet-200"
+              aria-label="Hybrid search query"
+            />
+
+            <button
+              type="submit"
+              disabled={searchLoading}
+              className="rounded-lg px-6 py-2.5 font-medium text-white transition disabled:cursor-not-allowed disabled:bg-gray-400"
+            >
+              {searchLoading ? "Searching..." : "Search"}
+            </button>
+            <button
+              type="button"
+              onClick={clearHybridSearch}
+              disabled={!hybridQuery}
+              className="rounded-lg border bg-white px-5 py-2.5 font-medium transition hover:bg-violet-50 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              Clear
+            </button>
+          </form>
+        </div>
+
         {/* =================================================
             MESSAGES
         ================================================= */}
@@ -712,51 +810,6 @@ const Documents = () => {
             {successMessage}
           </div>
         )}
-
-        {/* =================================================
-            UPLOAD SECTION
-        ================================================= */}
-
-        <div className="upload-panel mb-8 rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
-          <div className="mb-4">
-            <p className="eyebrow">Add to the index</p>
-            <h2 className="mt-1 text-xl font-semibold text-gray-900">
-              Upload Document
-            </h2>
-          </div>
-
-          <div className="flex flex-col gap-4 md:flex-row md:items-center">
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept=".pdf,.docx,.pptx,.txt"
-              onChange={handleFileChange}
-              className="block w-full rounded-lg border border-gray-300 bg-white p-2 text-sm text-gray-700"
-            />
-
-            <button
-              onClick={handleUpload}
-              disabled={loading || !selectedFile}
-              className="rounded-lg bg-blue-600 px-6 py-2.5 font-medium text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-gray-400"
-            >
-              {loading ? "Processing..." : "Upload"}
-            </button>
-            <button
-              type="button"
-              onClick={clearUpload}
-              disabled={!selectedFile && !successMessage && !error}
-              className="rounded-lg border border-gray-300 px-6 py-2.5 font-medium text-gray-700 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              Clear
-            </button>
-          </div>
-
-          {selectedFile && (
-            <div className="mt-3 text-sm text-gray-600">
-              Selected: <span className="font-medium">{selectedFile.name}</span>
-            </div>
-          )}
-        </div>
 
         {/* =================================================
             MAIN CONTENT
