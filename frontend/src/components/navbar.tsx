@@ -14,8 +14,8 @@ function Navbar() {
   return (
     <header className="topbar">
       <Link to="/" className="brand-mark">
-        <span className="brand-glyph">D</span>
-        <span>Document Intelligence</span>
+        <span className="brand-glyph">ID</span>
+        <span>Intelligence document</span>
       </Link>
 
       <div className="topbar-actions">
