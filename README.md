@@ -156,11 +156,5 @@ This project provided practical experience in:
 - API development using FastAPI.
 - Building AI-powered applications using React and Python.
 
-## Author
-
-**Shivaraj R L**
-
-M.Tech – Computer Science and Engineering  
-Dayananda Sagar University, Bengaluru
 
 [GitHub Profile](https://github.com/rlshivaraj1902-max)
